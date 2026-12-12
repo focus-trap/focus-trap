@@ -340,7 +340,7 @@ var focusTrapDemoBundle = (function () {
 	    if ("object" != typeof i) return i;
 	    throw new TypeError("@@toPrimitive must return a primitive value.");
 	  }
-	  return (String )(t);
+	  return ("string" === r ? String : Number)(t);
 	}
 	function _toPropertyKey(t) {
 	  var i = _toPrimitive(t, "string");
@@ -1807,6 +1807,39 @@ var focusTrapDemoBundle = (function () {
 	  // MUTATION OBSERVER
 	  //
 
+	  /**
+	   * Finds the node that should get focus after `removedNode` -- which had focus --
+	   *  was removed from the DOM, based on the tab order in the trap's containers as
+	   *  they were BEFORE the removal (i.e. before `updateTabbableNodes()` runs).
+	   *
+	   * Once `updateTabbableNodes()` has run, the removed node is no longer part of the
+	   *  container groups and its position in tab order can no longer be determined,
+	   *  which is why this must be resolved first.
+	   * @param {HTMLElement} removedNode The node that was removed from the DOM.
+	   * @returns {HTMLElement|undefined} The next still-connected tabbable node in tab
+	   *  order (wrapping around), if any.
+	   */
+	  var findNextTabbableNodeAfterRemoval = function findNextTabbableNodeAfterRemoval(removedNode) {
+	    var tabbableNodes = [];
+	    state.tabbableGroups.forEach(function (group) {
+	      tabbableNodes = tabbableNodes.concat(group.tabbableNodes);
+	    });
+	    var removedNodeIndex = tabbableNodes.indexOf(removedNode);
+	    if (removedNodeIndex < 0) {
+	      return undefined;
+	    }
+
+	    // Search forward in tab order first -- what the browser would do on the next
+	    //  Tab key press -- wrapping around to the start, and skip any nodes that
+	    //  were removed from the DOM at the same time as the focused node.
+	    var candidates = tabbableNodes.slice(removedNodeIndex + 1).concat(tabbableNodes.slice(0, removedNodeIndex));
+	    return candidates.find(function (node) {
+	      // Skip nodes removed in the same batch and nodes that became disabled
+	      //  since the last tabbable update: focusing either would be a no-op,
+	      //  leaving focus on <body>.
+	      return node.isConnected && !node.hasAttribute('disabled');
+	    });
+	  };
 	  var checkDomRemoval = function checkDomRemoval(mutations) {
 	    var focusedNode = state.mostRecentlyFocusedNode;
 	    if (!focusedNode) {
@@ -1824,11 +1857,19 @@ var focusTrapDemoBundle = (function () {
 	    if (isFocusedNodeRemoved && state.containers.some(function (container) {
 	      return container === null || container === void 0 ? void 0 : container.isConnected;
 	    })) {
+	      // Resolve where focus should go BEFORE refreshing tabbable state: the
+	      // removed node's position in tab order is only known from the
+	      // pre-removal container groups.
+	      var nextTabbableNode = findNextTabbableNodeAfterRemoval(focusedNode);
+
 	      // Refresh tabbable state before resolving initial focus because
 	      // getInitialFocusNode() may fall back to the first tabbable node in the trap.
 	      updateTabbableNodes();
-	      var initialFocusNode = getInitialFocusNode();
-	      _tryFocus(initialFocusNode);
+
+	      // Move focus to the node that followed the removed node in tab order --
+	      // what the browser would do on the next Tab key press -- if it's still
+	      // connected; otherwise fall back to the initial focus node.
+	      _tryFocus(nextTabbableNode && nextTabbableNode.isConnected ? nextTabbableNode : getInitialFocusNode());
 	    }
 	  };
 
@@ -2197,12 +2238,12 @@ var focusTrapDemoBundle = (function () {
 	  return trap;
 	};
 
-	var focusTrap = /*#__PURE__*/Object.freeze({
+	var focusTrap1347 = /*#__PURE__*/Object.freeze({
 		__proto__: null,
 		createFocusTrap: createFocusTrap$D
 	});
 
-	var require$$0 = /*@__PURE__*/getAugmentedNamespace(focusTrap);
+	var require$$0 = /*@__PURE__*/getAugmentedNamespace(focusTrap1347);
 
 	var createFocusTrap$C = require$$0.createFocusTrap;
 	var _default = function _default() {

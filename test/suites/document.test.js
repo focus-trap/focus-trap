@@ -106,3 +106,76 @@ describe.each(['main document', 'iframe'])(
     });
   }
 );
+
+describe('removal of the focused node', () => {
+  let trap;
+
+  afterEach(() => {
+    trap?.deactivate({ returnFocus: false });
+  });
+
+  const activateTrap = (container) => {
+    const trapInstance = createFocusTrap(container, {
+      delayInitialFocus: false,
+      tabbableOptions: { displayCheck: 'none' },
+    });
+    trapInstance.activate();
+    return trapInstance;
+  };
+
+  it('moves focus to the next tabbable node in tab order, not the first', async () => {
+    const container = document.createElement('div');
+    const first = document.createElement('button');
+    const second = document.createElement('button');
+    const third = document.createElement('button');
+    container.append(first, second, third);
+    document.body.appendChild(container);
+
+    trap = activateTrap(container);
+    expect(first).toHaveFocus();
+
+    second.focus();
+    second.remove();
+
+    await waitFor(() => expect(third).toHaveFocus());
+  });
+
+  it('moves focus past a removed subtree to the next tabbable node', async () => {
+    const container = document.createElement('div');
+    const first = document.createElement('button');
+    const wrapper = document.createElement('div');
+    const middle = document.createElement('button');
+    const third = document.createElement('button');
+    wrapper.appendChild(middle);
+    container.append(first, wrapper, third);
+    document.body.appendChild(container);
+
+    trap = activateTrap(container);
+    expect(first).toHaveFocus();
+
+    middle.focus();
+    wrapper.remove();
+
+    await waitFor(() => expect(third).toHaveFocus());
+  });
+
+  it('does not move focus to a node that became disabled', async () => {
+    const container = document.createElement('div');
+    const first = document.createElement('button');
+    const second = document.createElement('button');
+    const third = document.createElement('button');
+    container.append(first, second, third);
+    document.body.appendChild(container);
+
+    trap = activateTrap(container);
+    expect(first).toHaveFocus();
+
+    second.focus();
+    // The cached tab order still contains `third`, but focusing it would be a
+    // no-op, so the trap must fall back to its initial focus node instead.
+    third.disabled = true;
+    second.remove();
+
+    await waitFor(() => expect(first).toHaveFocus());
+  });
+});

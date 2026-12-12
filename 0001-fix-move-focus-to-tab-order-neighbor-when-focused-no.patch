@@ -1,0 +1,188 @@
+From ea73bd5c3589daf6072471a6a408732e5c691db8 Mon Sep 17 00:00:00 2001
+From: Lachine1 <86872452+Lachine1@users.noreply.github.com>
+Date: Sat, 12 Dec 2026 16:57:02 +0100
+Subject: [PATCH] fix: move focus to tab-order neighbor when focused node is
+ removed (#1347)
+
+When the focused node was removed from the DOM inside a trap, focus was
+restored to the trap's first tabbable node instead of the node that
+followed the removed node in tab order (what the browser does natively).
+
+checkDomRemoval() now resolves the removed node's next tabbable neighbor
+from the container groups as they were BEFORE updateTabbableNodes() runs
+-- once refreshed, the removed node is no longer part of the groups and
+its position in tab order can't be determined. The neighbor is focused
+only if it's still connected, otherwise the previous fallback (initial
+focus node) is used. Nodes removed in the same mutation batch are
+skipped by searching for the next still-connected tabbable node.
+
+Also updates the Cypress demo test, which previously asserted the
+recovery-to-first-element behavior, to assert the new tab-order
+neighbor behavior.
+---
+ cypress/e2e/focus-trap-demo.cy.js | 12 +++----
+ index.js                          | 51 +++++++++++++++++++++++++++--
+ test/suites/document.test.js      | 53 +++++++++++++++++++++++++++++++
+ 3 files changed, 108 insertions(+), 8 deletions(-)
+
+diff --git a/cypress/e2e/focus-trap-demo.cy.js b/cypress/e2e/focus-trap-demo.cy.js
+index 8bb3f8a..6215c50 100644
+--- a/cypress/e2e/focus-trap-demo.cy.js
++++ b/cypress/e2e/focus-trap-demo.cy.js
+@@ -1840,14 +1840,14 @@ describe('focus-trap', () => {
+       cy.get('#arrow-keys-heading').click();
+       cy.get('@firstElementInTrap').should('be.focused');
+ 
+-      // when the focused element is removed, focus is transitioned to the first
+-      // focusable element in the trap
++      // when the focused element is removed, focus moves to the next tabbable
++      // element in tab order
+       cy.get('@testRoot').findByRole('button', { name: 'remove' }).click();
+-      cy.focused().should('not.be.undefined').and('have.text', 'with');
+-      // when the focused element's ancestor is removed, focus is also transitioned
+-      // to the first focusable element in the trap
++      cy.focused().should('have.attr', 'id', 'dom-remove-parent-button');
++      // when the focused element's ancestor is removed, focus also moves to the
++      // next tabbable element in tab order
+       cy.get('@testRoot').find('#dom-remove-parent-button').click();
+-      cy.focused().should('not.be.undefined').and('have.text', 'with');
++      cy.focused().should('have.attr', 'id', 'deactivate-dom-remove');
+ 
+       // focus can be transitioned freely when trap is deactivated
+       cy.get('@testRoot')
+diff --git a/index.js b/index.js
+index 345429e..d775e49 100644
+--- a/index.js
++++ b/index.js
+@@ -1030,6 +1030,41 @@ const createFocusTrap = function (elements, userOptions) {
+   // MUTATION OBSERVER
+   //
+ 
++  /**
++   * Finds the node that should get focus after `removedNode` -- which had focus --
++   *  was removed from the DOM, based on the tab order in the trap's containers as
++   *  they were BEFORE the removal (i.e. before `updateTabbableNodes()` runs).
++   *
++   * Once `updateTabbableNodes()` has run, the removed node is no longer part of the
++   *  container groups and its position in tab order can no longer be determined,
++   *  which is why this must be resolved first.
++   * @param {HTMLElement} removedNode The node that was removed from the DOM.
++   * @returns {HTMLElement|undefined} The next still-connected tabbable node in tab
++   *  order (wrapping around), if any.
++   */
++  const findNextTabbableNodeAfterRemoval = function (removedNode) {
++    let tabbableNodes = [];
++    state.tabbableGroups.forEach(function (group) {
++      tabbableNodes = tabbableNodes.concat(group.tabbableNodes);
++    });
++
++    const removedNodeIndex = tabbableNodes.indexOf(removedNode);
++    if (removedNodeIndex < 0) {
++      return undefined;
++    }
++
++    // Search forward in tab order first -- what the browser would do on the next
++    //  Tab key press -- wrapping around to the start, and skip any nodes that
++    //  were removed from the DOM at the same time as the focused node.
++    const candidates = tabbableNodes
++      .slice(removedNodeIndex + 1)
++      .concat(tabbableNodes.slice(0, removedNodeIndex));
++
++    return candidates.find(function (node) {
++      return node.isConnected;
++    });
++  };
++
+   const checkDomRemoval = function (mutations) {
+     const focusedNode = state.mostRecentlyFocusedNode;
+     if (!focusedNode) {
+@@ -1053,11 +1088,23 @@ const createFocusTrap = function (elements, userOptions) {
+         return container?.isConnected;
+       })
+     ) {
++      // Resolve where focus should go BEFORE refreshing tabbable state: the
++      // removed node's position in tab order is only known from the
++      // pre-removal container groups.
++      const nextTabbableNode = findNextTabbableNodeAfterRemoval(focusedNode);
++
+       // Refresh tabbable state before resolving initial focus because
+       // getInitialFocusNode() may fall back to the first tabbable node in the trap.
+       updateTabbableNodes();
+-      const initialFocusNode = getInitialFocusNode();
+-      tryFocus(initialFocusNode);
++
++      // Move focus to the node that followed the removed node in tab order --
++      // what the browser would do on the next Tab key press -- if it's still
++      // connected; otherwise fall back to the initial focus node.
++      tryFocus(
++        nextTabbableNode && nextTabbableNode.isConnected
++          ? nextTabbableNode
++          : getInitialFocusNode()
++      );
+     }
+   };
+ 
+diff --git a/test/suites/document.test.js b/test/suites/document.test.js
+index ee8b414..ca72069 100644
+--- a/test/suites/document.test.js
++++ b/test/suites/document.test.js
+@@ -106,3 +106,56 @@ describe.each(['main document', 'iframe'])(
+     });
+   }
+ );
++
++describe('removal of the focused node', () => {
++  let trap;
++
++  afterEach(() => {
++    trap?.deactivate({ returnFocus: false });
++  });
++
++  const activateTrap = (container) => {
++    const trapInstance = createFocusTrap(container, {
++      delayInitialFocus: false,
++      tabbableOptions: { displayCheck: 'none' },
++    });
++    trapInstance.activate();
++    return trapInstance;
++  };
++
++  it('moves focus to the next tabbable node in tab order, not the first', async () => {
++    const container = document.createElement('div');
++    const first = document.createElement('button');
++    const second = document.createElement('button');
++    const third = document.createElement('button');
++    container.append(first, second, third);
++    document.body.appendChild(container);
++
++    trap = activateTrap(container);
++    expect(first).toHaveFocus();
++
++    second.focus();
++    second.remove();
++
++    await waitFor(() => expect(third).toHaveFocus());
++  });
++
++  it('moves focus past a removed subtree to the next tabbable node', async () => {
++    const container = document.createElement('div');
++    const first = document.createElement('button');
++    const wrapper = document.createElement('div');
++    const middle = document.createElement('button');
++    const third = document.createElement('button');
++    wrapper.appendChild(middle);
++    container.append(first, wrapper, third);
++    document.body.appendChild(container);
++
++    trap = activateTrap(container);
++    expect(first).toHaveFocus();
++
++    middle.focus();
++    wrapper.remove();
++
++    await waitFor(() => expect(third).toHaveFocus());
++  });
++});
+-- 
+2.47.3
+
