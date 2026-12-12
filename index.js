@@ -1030,6 +1030,64 @@ const createFocusTrap = function (elements, userOptions) {
   // MUTATION OBSERVER
   //
 
+  /**
+   * Lists the tabbable nodes that precede `removedNode` -- which had focus -- in
+   *  tab order, walking BACKWARD through the container groups as they were
+   *  BEFORE the removal, wrapping around to the trap's last tabbable node.
+   *
+   * Backward is intentional: the browser remembers where the removed node was
+   *  and sends the next Tab to the node that FOLLOWED it. focus-trap cannot leave
+   *  focus on <body> (that escapes the trap), so it focuses the node that
+   *  PRECEDED the removed one, and the next Tab lands where the browser would
+   *  have gone. Wrapping also covers removal of the first node: focus goes to the
+   *  last node, and Tab wraps around to what followed the removed node.
+   *
+   * Once `updateTabbableNodes()` has run, the removed node is no longer part of
+   *  the container groups and its position in tab order can no longer be
+   *  determined, which is why the candidates must be resolved first. Callers must
+   *  then validate them against the refreshed tabbable state.
+   * @param {HTMLElement} removedNode The node that was removed from the DOM.
+   * @returns {Array<HTMLElement>} Candidates in pre-removal tab order, nearest
+   *  first.
+   */
+  const findTabbableNodesBeforeRemoval = function (removedNode) {
+    const groups = state.containerGroups;
+    // `findContainerIndex()` can't be used here: it relies on `contains()`, which
+    //  fails for a node that is already detached, so search the cached lists.
+    const startIndex = groups.findIndex(function (group) {
+      return (
+        group.tabbableNodes.includes(removedNode) ||
+        group.focusableNodes.includes(removedNode)
+      );
+    });
+    if (startIndex < 0) {
+      return [];
+    }
+
+    const candidates = [];
+    const seen = new Set();
+    // Walk backward through every group, wrapping around, so that the whole tab
+    //  order is covered exactly once: one extra pass re-visits the starting
+    //  group from its last node, which is where the wrap ends up.
+    for (let step = 0; step <= groups.length; step++) {
+      const group = groups[(startIndex - step + groups.length) % groups.length];
+      // Start inside the removed node's own group; in the groups we wrap through,
+      //  start from their last tabbable node. `nextTabbableNode(node, false)`
+      //  reads the group's pre-removal node lists and also handles a focused
+      //  node with a negative tabindex (DOM order).
+      let node =
+        step === 0
+          ? group.nextTabbableNode(removedNode, false)
+          : group.lastTabbableNode;
+      while (node && !seen.has(node)) {
+        seen.add(node);
+        candidates.push(node);
+        node = group.nextTabbableNode(node, false);
+      }
+    }
+    return candidates;
+  };
+
   const checkDomRemoval = function (mutations) {
     const focusedNode = state.mostRecentlyFocusedNode;
     if (!focusedNode) {
@@ -1053,11 +1111,50 @@ const createFocusTrap = function (elements, userOptions) {
         return container?.isConnected;
       })
     ) {
+      // If the application already restored focus inside the trap (e.g. by
+      //  re-inserting and re-focusing the node synchronously), don't override
+      //  it. Browsers move focus to <body> when the focused node is removed, so
+      //  recovery is only needed while focus is on a real element outside the
+      //  containers -- the body/document fallback never counts as restored
+      //  focus, even when the trap is activated on the body itself.
+      //  `findContainerIndex()` is used instead of `contains()` because it also
+      //  finds nodes inside web components via the trap's tabbable nodes.
+      const activeElement = getActiveElement(doc);
+      if (
+        activeElement !== doc.body &&
+        activeElement !== doc.documentElement &&
+        findContainerIndex(activeElement) >= 0
+      ) {
+        // Refresh the tabbable cache so a later removal reads the current DOM
+        // order (the restored node may have moved).
+        updateTabbableNodes();
+        return;
+      }
+
+      // Resolve where focus should go BEFORE refreshing tabbable state: the
+      // removed node's position in tab order is only known from the
+      // pre-removal container groups.
+      const candidates = findTabbableNodesBeforeRemoval(focusedNode);
+
       // Refresh tabbable state before resolving initial focus because
       // getInitialFocusNode() may fall back to the first tabbable node in the trap.
       updateTabbableNodes();
-      const initialFocusNode = getInitialFocusNode();
-      tryFocus(initialFocusNode);
+
+      // Accept the first candidate, nearest first, that tabbable still considers
+      // tabbable: tabbable decides what's usable (removed in the same batch,
+      // disabled, inert, hidden, negative tabindex...), not individual attributes.
+      let tabbableNow = [];
+      state.tabbableGroups.forEach(function (group) {
+        tabbableNow = tabbableNow.concat(group.tabbableNodes);
+      });
+      const destinationNode = candidates.find(function (node) {
+        return tabbableNow.indexOf(node) >= 0;
+      });
+
+      // Focus the node that preceded the removed one so the next Tab reaches the
+      // node that followed it, what the browser would do natively; fall back to
+      // the initial focus node when nothing usable remains.
+      tryFocus(destinationNode || getInitialFocusNode());
     }
   };
 
