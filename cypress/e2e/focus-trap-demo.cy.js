@@ -1840,14 +1840,14 @@ describe('focus-trap', () => {
       cy.get('#arrow-keys-heading').click();
       cy.get('@firstElementInTrap').should('be.focused');
 
-      // when the focused element is removed, focus is transitioned to the first
-      // focusable element in the trap
+      // when the focused element is removed, focus moves to the next tabbable
+      // element in tab order
       cy.get('@testRoot').findByRole('button', { name: 'remove' }).click();
-      cy.focused().should('not.be.undefined').and('have.text', 'with');
-      // when the focused element's ancestor is removed, focus is also transitioned
-      // to the first focusable element in the trap
+      cy.focused().should('have.attr', 'id', 'dom-remove-parent-button');
+      // when the focused element's ancestor is removed, focus also moves to the
+      // next tabbable element in tab order
       cy.get('@testRoot').find('#dom-remove-parent-button').click();
-      cy.focused().should('not.be.undefined').and('have.text', 'with');
+      cy.focused().should('have.attr', 'id', 'deactivate-dom-remove');
 
       // focus can be transitioned freely when trap is deactivated
       cy.get('@testRoot')
