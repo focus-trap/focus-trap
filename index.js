@@ -82,6 +82,12 @@ const isSelectableInput = function (node) {
   );
 };
 
+// NOTE: don't use `instanceof ShadowRoot` because it's false for shadow roots created in
+//  an iframe (each window has its own `ShadowRoot` class)
+const isShadowRoot = function (node) {
+  return node.nodeType === node.DOCUMENT_FRAGMENT_NODE && !!node.host;
+};
+
 const isEscapeEvent = function (e) {
   return e?.key === 'Escape' || e?.key === 'Esc' || e?.keyCode === 27;
 };
@@ -974,9 +980,7 @@ const createFocusTrap = function (elements, userOptions) {
     // Compile all elements adjacent to the focus trap containers & lineage.
     for (const container of containers) {
       containerAncestors.add(container);
-      let insideShadowRoot =
-        typeof ShadowRoot !== 'undefined' &&
-        container.getRootNode() instanceof ShadowRoot;
+      let insideShadowRoot = isShadowRoot(container.getRootNode());
       let current = container;
       while (current) {
         containerAncestors.add(current);
@@ -988,9 +992,7 @@ const createFocusTrap = function (elements, userOptions) {
         } else if (!parent && insideShadowRoot) {
           siblings = current.getRootNode().children;
           parent = current.getRootNode().host;
-          insideShadowRoot =
-            typeof ShadowRoot !== 'undefined' &&
-            parent.getRootNode() instanceof ShadowRoot;
+          insideShadowRoot = isShadowRoot(parent.getRootNode());
         }
 
         // Add all the children, we'll remove container lineage later.

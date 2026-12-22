@@ -59,4 +59,24 @@ describe('document option', () => {
 
     cy.wrap(button).should('be.focused');
   });
+
+  it('isolates the rest of the iframe when the trap is in a shadow root', () => {
+    const doc = input.ownerDocument;
+    const host = doc.createElement('div');
+    const sibling = doc.createElement('button');
+    const container = doc.createElement('div');
+    container.appendChild(doc.createElement('button'));
+    host.attachShadow({ mode: 'open' }).append(sibling, container);
+    doc.body.appendChild(host);
+
+    trap = createFocusTrap(container, {
+      document: doc,
+      delayInitialFocus: false,
+      isolateSubtrees: true,
+    });
+    trap.activate();
+
+    cy.wrap(sibling).should('have.attr', 'inert');
+    cy.wrap(input.parentElement).should('have.attr', 'inert');
+  });
 });
