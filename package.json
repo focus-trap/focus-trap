@@ -109,7 +109,7 @@
     "prettier": "^3.10.3",
     "rollup": "^4.68.8",
     "rollup-plugin-livereload": "^2.0.5",
-    "rollup-plugin-serve": "^3.0.0",
+    "rollup-plugin-serve": "^3.0.2",
     "start-server-and-test": "^3.0.13",
     "typescript": "^6.0.3"
   },
