@@ -340,7 +340,7 @@ var focusTrapDemoBundle = (function () {
 	    if ("object" != typeof i) return i;
 	    throw new TypeError("@@toPrimitive must return a primitive value.");
 	  }
-	  return (String )(t);
+	  return ("string" === r ? String : Number)(t);
 	}
 	function _toPropertyKey(t) {
 	  var i = _toPrimitive(t, "string");
@@ -377,12 +377,16 @@ var focusTrapDemoBundle = (function () {
 	}
 
 	/*!
-	* tabbable 6.5.2
+	* tabbable 6.5.3
 	* @license MIT, https://github.com/focus-trap/tabbable/blob/master/LICENSE
 	*/
 	// NOTE: separate `:not()` selectors has broader browser support than the newer
 	//  `:not([inert], [inert] *)` (Feb 2023)
-	var candidateSelectors = ['input:not([inert]):not([inert] *)', 'select:not([inert]):not([inert] *)', 'textarea:not([inert]):not([inert] *)', 'a[href]:not([inert]):not([inert] *)', 'area[href]:not([inert]):not([inert] *)', 'button:not([inert]):not([inert] *)', '[tabindex]:not(slot):not([inert]):not([inert] *)', 'audio[controls]:not([inert]):not([inert] *)', 'video[controls]:not([inert]):not([inert] *)', '[contenteditable]:not([contenteditable="false"]):not([inert]):not([inert] *)', 'details>summary:first-of-type:not([inert]):not([inert] *)', 'details:not([inert]):not([inert] *)'];
+	var candidateSelectors = ['input:not([inert]):not([inert] *)', 'select:not([inert]):not([inert] *)', 'textarea:not([inert]):not([inert] *)', 'a[href]:not([inert]):not([inert] *)', 'area[href]:not([inert]):not([inert] *)', 'button:not([inert]):not([inert] *)', '[tabindex]:not(slot):not([inert]):not([inert] *)', 'audio[controls]:not([inert]):not([inert] *)', 'video[controls]:not([inert]):not([inert] *)',
+	// 🔺 CAREFUL: only the valid editable states make an element focusable on its own;
+	//  an invalid value (e.g. 'bogus', 'inherit') means the element inherits its parent's
+	//  state and isn't an editing host. Keep these in sync with `isContentEditable()`.
+	'[contenteditable=""]:not([inert]):not([inert] *)', '[contenteditable="true" i]:not([inert]):not([inert] *)', '[contenteditable="plaintext-only" i]:not([inert]):not([inert] *)', 'details>summary:first-of-type:not([inert]):not([inert] *)', 'details:not([inert]):not([inert] *)'];
 	var candidateSelector = /* #__PURE__ */candidateSelectors.join(',');
 	var NoElement = typeof Element === 'undefined';
 	var matches = NoElement ? function () {} : Element.prototype.matches || Element.prototype.msMatchesSelector || Element.prototype.webkitMatchesSelector;
@@ -405,10 +409,9 @@ var focusTrapDemoBundle = (function () {
 	    lookUp = true;
 	  }
 	  // CAREFUL: JSDom does not support inert at all, so we can't use the `HTMLElement.inert`
-	  //  JS API property; we have to check the attribute, which can either be empty or 'true';
-	  //  if it's `null` (not specified) or 'false', it's an active element
-	  var inertAtt = node == null || node.getAttribute == null ? void 0 : node.getAttribute('inert');
-	  var inert = inertAtt === '' || inertAtt === 'true';
+	  //  JS API property; we have to check the attribute instead, and since it's a boolean
+	  //  attribute, its mere presence makes the element inert, whatever its value (even 'false')
+	  var inert = !!(node != null && node.hasAttribute != null && node.hasAttribute('inert'));
 
 	  // NOTE: this could also be handled with `node.matches('[inert], :is([inert] *)')`
 	  //  if it weren't for `matches()` not being a function on shadow roots; the following
@@ -421,6 +424,60 @@ var focusTrapDemoBundle = (function () {
 	};
 
 	/**
+	 * Determines if a node is a `<dialog>` that's currently open as a modal.
+	 * @param {Node} node
+	 * @returns {boolean} True if `node` is an active modal dialog; false otherwise.
+	 */
+	var isActiveModalDialog = function isActiveModalDialog(node) {
+	  if (node.tagName !== 'DIALOG' || !node.open) {
+	    return false;
+	  }
+
+	  // CAREFUL: older browsers (e.g. Safari < 15.6, Firefox < 103) don't support the `:modal`
+	  //  pseudo-class and throw on it, in which case we can't tell a modal dialog from a
+	  //  non-modal one, so we assume it's non-modal (i.e. it doesn't escape inertness)
+	  try {
+	    return matches.call(node, ':modal');
+	  } catch (err) {
+	    return false;
+	  }
+	};
+
+	/**
+	 * Determines if a node is inert by way of an inert ancestor in the __flat tree__ (i.e. the
+	 *  tree as rendered, with shadow DOM and slotted content), which includes inert shadow
+	 *  hosts at any level of nesting, and inert containers of the slot it's assigned to.
+	 *
+	 * 💬 An active modal `<dialog>` (opened with `showModal()`) escapes the inertness of its
+	 *  ancestors, so they're ignored, though the dialog itself and anything inside it can
+	 *  still be inert.
+	 * @param {Node} node
+	 * @returns {boolean} True if `node` or any of its flat tree ancestors, up to the nearest
+	 *  active modal dialog, is inert; false otherwise.
+	 */
+	// NOTE: neither the `[inert] *` candidate selector nor `isInert()`'s `closest()` look past
+	//  a shadow root or into the slot an element is assigned to, so this walks up the flat
+	//  tree instead: to the assigned slot if there is one, to the host from a shadow root,
+	//  and to the parent otherwise.
+	// CAREFUL: `assignedSlot` is always `null` for a slot in a CLOSED shadow root, so an
+	//  element slotted into an inert container inside a closed shadow root isn't detected.
+	var isInInertFlatTree = function isInInertFlatTree(node) {
+	  var current = node;
+	  while (current) {
+	    if (_isInert(current, false)) {
+	      return true;
+	    }
+	    if (isActiveModalDialog(current)) {
+	      return false;
+	    }
+	    var next = current.assignedSlot || current.parentNode;
+	    // a shadow root (document fragment node type) can't be inert, but its host can be
+	    current = (next == null ? void 0 : next.nodeType) === 11 && next.host ? next.host : next;
+	  }
+	  return false;
+	};
+
+	/**
 	 * Determines if a node's content is editable.
 	 * @param {Element} [node]
 	 * @returns True if it's content-editable; false if it's not or `node` is falsy.
@@ -429,7 +486,8 @@ var focusTrapDemoBundle = (function () {
 	  var _node$getAttribute;
 	  // CAREFUL: JSDom does not support the `HTMLElement.isContentEditable` API so we have
 	  //  to use the case-insensitive attribute directly: empty, 'true', and 'plaintext-only'
-	  //  are editable states; `null` (not specified) and 'false' are not.
+	  //  are editable states; `null` (not specified), 'false', and any invalid value are not.
+	  //  Keep these in sync with the `[contenteditable]` entries in `candidateSelectors`.
 	  var attValue = node == null || node.getAttribute == null || (_node$getAttribute = node.getAttribute('contenteditable')) == null ? void 0 : _node$getAttribute.toLowerCase();
 	  return attValue === '' || attValue === 'true' || attValue === 'plaintext-only';
 	};
@@ -898,7 +956,7 @@ var focusTrapDemoBundle = (function () {
 	  if (!node) {
 	    throw new Error('No node provided');
 	  }
-	  if (matches.call(node, candidateSelector) === false) {
+	  if (matches.call(node, candidateSelector) === false || isInInertFlatTree(node)) {
 	    return false;
 	  }
 	  return isNodeMatchingSelectorTabbable(options, node);
@@ -909,7 +967,7 @@ var focusTrapDemoBundle = (function () {
 	  if (!node) {
 	    throw new Error('No node provided');
 	  }
-	  if (matches.call(node, focusableCandidateSelector) === false) {
+	  if (matches.call(node, focusableCandidateSelector) === false || isInInertFlatTree(node)) {
 	    return false;
 	  }
 	  return isNodeMatchingSelectorFocusable(options, node);
@@ -974,6 +1032,12 @@ var focusTrapDemoBundle = (function () {
 	};
 	var isSelectableInput = function isSelectableInput(node) {
 	  return node.tagName && node.tagName.toLowerCase() === 'input' && typeof node.select === 'function';
+	};
+
+	// NOTE: don't use `instanceof ShadowRoot` because it's false for shadow roots created in
+	//  an iframe (each window has its own `ShadowRoot` class)
+	var isShadowRoot = function isShadowRoot(node) {
+	  return node.nodeType === node.DOCUMENT_FRAGMENT_NODE && !!node.host;
 	};
 	var isEscapeEvent = function isEscapeEvent(e) {
 	  return (e === null || e === void 0 ? void 0 : e.key) === 'Escape' || (e === null || e === void 0 ? void 0 : e.key) === 'Esc' || (e === null || e === void 0 ? void 0 : e.keyCode) === 27;
@@ -1747,7 +1811,7 @@ var focusTrapDemoBundle = (function () {
 	      for (_iterator.s(); !(_step = _iterator.n()).done;) {
 	        var container = _step.value;
 	        containerAncestors.add(container);
-	        var insideShadowRoot = typeof ShadowRoot !== 'undefined' && container.getRootNode() instanceof ShadowRoot;
+	        var insideShadowRoot = isShadowRoot(container.getRootNode());
 	        var current = container;
 	        while (current) {
 	          containerAncestors.add(current);
@@ -1758,7 +1822,7 @@ var focusTrapDemoBundle = (function () {
 	          } else if (!parent && insideShadowRoot) {
 	            siblings = current.getRootNode().children;
 	            parent = current.getRootNode().host;
-	            insideShadowRoot = typeof ShadowRoot !== 'undefined' && parent.getRootNode() instanceof ShadowRoot;
+	            insideShadowRoot = isShadowRoot(parent.getRootNode());
 	          }
 
 	          // Add all the children, we'll remove container lineage later.
