@@ -340,7 +340,7 @@ var focusTrapDemoBundle = (function () {
 	    if ("object" != typeof i) return i;
 	    throw new TypeError("@@toPrimitive must return a primitive value.");
 	  }
-	  return (String )(t);
+	  return ("string" === r ? String : Number)(t);
 	}
 	function _toPropertyKey(t) {
 	  var i = _toPrimitive(t, "string");
@@ -1807,6 +1807,56 @@ var focusTrapDemoBundle = (function () {
 	  // MUTATION OBSERVER
 	  //
 
+	  /**
+	   * Lists the tabbable nodes that precede `removedNode` -- which had focus -- in
+	   *  tab order, walking BACKWARD through the container groups as they were
+	   *  BEFORE the removal, wrapping around to the trap's last tabbable node.
+	   *
+	   * Backward is intentional: the browser remembers where the removed node was
+	   *  and sends the next Tab to the node that FOLLOWED it. focus-trap cannot leave
+	   *  focus on <body> (that escapes the trap), so it focuses the node that
+	   *  PRECEDED the removed one, and the next Tab lands where the browser would
+	   *  have gone. Wrapping also covers removal of the first node: focus goes to the
+	   *  last node, and Tab wraps around to what followed the removed node.
+	   *
+	   * Once `updateTabbableNodes()` has run, the removed node is no longer part of
+	   *  the container groups and its position in tab order can no longer be
+	   *  determined, which is why the candidates must be resolved first. Callers must
+	   *  then validate them against the refreshed tabbable state.
+	   * @param {HTMLElement} removedNode The node that was removed from the DOM.
+	   * @returns {Array<HTMLElement>} Candidates in pre-removal tab order, nearest
+	   *  first.
+	   */
+	  var findTabbableNodesBeforeRemoval = function findTabbableNodesBeforeRemoval(removedNode) {
+	    var groups = state.containerGroups;
+	    // `findContainerIndex()` can't be used here: it relies on `contains()`, which
+	    //  fails for a node that is already detached, so search the cached lists.
+	    var startIndex = groups.findIndex(function (group) {
+	      return group.tabbableNodes.includes(removedNode) || group.focusableNodes.includes(removedNode);
+	    });
+	    if (startIndex < 0) {
+	      return [];
+	    }
+	    var candidates = [];
+	    var seen = new Set();
+	    // Walk backward through every group, wrapping around, so that the whole tab
+	    //  order is covered exactly once: one extra pass re-visits the starting
+	    //  group from its last node, which is where the wrap ends up.
+	    for (var step = 0; step <= groups.length; step++) {
+	      var group = groups[(startIndex - step + groups.length) % groups.length];
+	      // Start inside the removed node's own group; in the groups we wrap through,
+	      //  start from their last tabbable node. `nextTabbableNode(node, false)`
+	      //  reads the group's pre-removal node lists and also handles a focused
+	      //  node with a negative tabindex (DOM order).
+	      var node = step === 0 ? group.nextTabbableNode(removedNode, false) : group.lastTabbableNode;
+	      while (node && !seen.has(node)) {
+	        seen.add(node);
+	        candidates.push(node);
+	        node = group.nextTabbableNode(node, false);
+	      }
+	    }
+	    return candidates;
+	  };
 	  var checkDomRemoval = function checkDomRemoval(mutations) {
 	    var focusedNode = state.mostRecentlyFocusedNode;
 	    if (!focusedNode) {
@@ -1824,11 +1874,46 @@ var focusTrapDemoBundle = (function () {
 	    if (isFocusedNodeRemoved && state.containers.some(function (container) {
 	      return container === null || container === void 0 ? void 0 : container.isConnected;
 	    })) {
+	      // If the application already restored focus inside the trap (e.g. by
+	      //  re-inserting and re-focusing the node synchronously), don't override
+	      //  it. Browsers move focus to <body> when the focused node is removed, so
+	      //  recovery is only needed while focus is on a real element outside the
+	      //  containers -- the body/document fallback never counts as restored
+	      //  focus, even when the trap is activated on the body itself.
+	      //  `findContainerIndex()` is used instead of `contains()` because it also
+	      //  finds nodes inside web components via the trap's tabbable nodes.
+	      var activeElement = _getActiveElement(doc);
+	      if (activeElement !== doc.body && activeElement !== doc.documentElement && findContainerIndex(activeElement) >= 0) {
+	        // Refresh the tabbable cache so a later removal reads the current DOM
+	        // order (the restored node may have moved).
+	        updateTabbableNodes();
+	        return;
+	      }
+
+	      // Resolve where focus should go BEFORE refreshing tabbable state: the
+	      // removed node's position in tab order is only known from the
+	      // pre-removal container groups.
+	      var candidates = findTabbableNodesBeforeRemoval(focusedNode);
+
 	      // Refresh tabbable state before resolving initial focus because
 	      // getInitialFocusNode() may fall back to the first tabbable node in the trap.
 	      updateTabbableNodes();
-	      var initialFocusNode = getInitialFocusNode();
-	      _tryFocus(initialFocusNode);
+
+	      // Accept the first candidate, nearest first, that tabbable still considers
+	      // tabbable: tabbable decides what's usable (removed in the same batch,
+	      // disabled, inert, hidden, negative tabindex...), not individual attributes.
+	      var tabbableNow = [];
+	      state.tabbableGroups.forEach(function (group) {
+	        tabbableNow = tabbableNow.concat(group.tabbableNodes);
+	      });
+	      var destinationNode = candidates.find(function (node) {
+	        return tabbableNow.indexOf(node) >= 0;
+	      });
+
+	      // Focus the node that preceded the removed one so the next Tab reaches the
+	      // node that followed it, what the browser would do natively; fall back to
+	      // the initial focus node when nothing usable remains.
+	      _tryFocus(destinationNode || getInitialFocusNode());
 	    }
 	  };
 
@@ -2197,12 +2282,12 @@ var focusTrapDemoBundle = (function () {
 	  return trap;
 	};
 
-	var focusTrap = /*#__PURE__*/Object.freeze({
+	var focusTrap1347 = /*#__PURE__*/Object.freeze({
 		__proto__: null,
 		createFocusTrap: createFocusTrap$D
 	});
 
-	var require$$0 = /*@__PURE__*/getAugmentedNamespace(focusTrap);
+	var require$$0 = /*@__PURE__*/getAugmentedNamespace(focusTrap1347);
 
 	var createFocusTrap$C = require$$0.createFocusTrap;
 	var _default = function _default() {
