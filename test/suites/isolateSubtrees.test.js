@@ -675,4 +675,46 @@ describe('isolateSubtrees', () => {
     await waitFor(() => expect(firstTrap.active).toBe(false));
     expect(ordinarySibling.getAttribute('aria-hidden')).not.toBe('true');
   });
+
+  it.each([
+    [true, 'inert'],
+    ['aria-hidden', 'aria-hidden'],
+  ])(
+    'should isolate around shadow roots in an iframe when set to %s',
+    (isolateSubtrees, attribute) => {
+      const iframe = document.createElement('iframe');
+      document.body.appendChild(iframe);
+      const doc = iframe.contentDocument;
+
+      // body > host > shadow root > nested host > shadow root > trap
+      const siblings = [];
+      let parent = doc.body;
+      for (let i = 0; i < 2; i++) {
+        const sibling = doc.createElement('button');
+        const host = doc.createElement('div');
+        parent.append(sibling, host);
+        siblings.push(sibling);
+        parent = host.attachShadow({ mode: 'open' });
+      }
+      const sibling = doc.createElement('button');
+      const trapEl = doc.createElement('div');
+      trapEl.appendChild(doc.createElement('button'));
+      parent.append(sibling, trapEl);
+      siblings.push(sibling);
+
+      const trap = createFocusTrap(trapEl, {
+        ...trapOptions,
+        document: doc,
+        delayInitialFocus: false,
+        isolateSubtrees,
+      });
+
+      trap.activate();
+      siblings.forEach((el) => expect(el).toHaveAttribute(attribute));
+      expect(trapEl).not.toHaveAttribute(attribute);
+
+      trap.deactivate();
+      siblings.forEach((el) => expect(el).not.toHaveAttribute(attribute));
+    }
+  );
 });
