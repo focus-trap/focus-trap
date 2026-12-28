@@ -362,6 +362,45 @@ describe('lifecycle timing', () => {
     trap.deactivate({ returnFocus: false });
   });
 
+  it('does not move delayed focus into a paused trap until it resumes', async () => {
+    const { trapEl, triggerEl } = renderTrap('delayed-pause');
+    const onPostActivate = jest.fn();
+    const trap = createFocusTrap(trapEl, {
+      ...baseTrapOptions,
+      delayInitialFocus: true,
+      onPostActivate,
+    });
+    triggerEl.focus();
+    trap.activate();
+    trap.pause();
+
+    await waitFor(() => expect(onPostActivate).toHaveBeenCalledTimes(1));
+    expect(triggerEl).toHaveFocus();
+
+    trap.unpause();
+    await waitFor(() => expect(trapEl.firstChild).toHaveFocus());
+    trap.deactivate({ returnFocus: false });
+  });
+
+  it('ignores superseded delayed focus after a quick pause and unpause', async () => {
+    const { trapEl } = renderTrap('delayed-resume');
+    const initialFocus = jest.fn(() => trapEl.firstChild);
+    const onPostUnpause = jest.fn();
+    const trap = createFocusTrap(trapEl, {
+      ...baseTrapOptions,
+      delayInitialFocus: true,
+      initialFocus,
+      onPostUnpause,
+    });
+    trap.activate();
+    trap.pause();
+    trap.unpause();
+
+    await waitFor(() => expect(onPostUnpause).toHaveBeenCalledTimes(1));
+    expect(initialFocus).toHaveBeenCalledTimes(1);
+    trap.deactivate({ returnFocus: false });
+  });
+
   it('does not complete activation when delayed focus deactivates the trap', async () => {
     const { trapEl } = renderTrap('focus-cancelled');
     const onPostActivate = jest.fn();

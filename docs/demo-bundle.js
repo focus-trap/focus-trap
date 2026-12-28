@@ -1749,10 +1749,15 @@ var focusTrapDemoBundle = (function () {
 	      // NOTE: Promise constructor callback is called synchronously, which is what we want
 	      //  since we need to capture the timer ID immediately
 	      promise = new Promise(function (resolve) {
-	        state.delayInitialFocusTimer = delay$1(function () {
-	          _tryFocus(getInitialFocusNode());
+	        var timer = delay$1(function () {
+	          // Pausing suspends focus, and unpausing schedules its own timer.
+	          // Still resolve so the lifecycle callbacks can finish.
+	          if (!state.paused && state.delayInitialFocusTimer === timer) {
+	            _tryFocus(getInitialFocusNode());
+	          }
 	          resolve();
 	        });
+	        state.delayInitialFocusTimer = timer;
 	      });
 	    } else {
 	      _tryFocus(getInitialFocusNode());
