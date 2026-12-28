@@ -268,7 +268,10 @@ declare module 'focus-trap' {
 
   interface DeactivateOptions extends Pick<
     Options,
-    'onDeactivate' | 'onPostDeactivate' | 'checkCanReturnFocus'
+    | 'onDeactivate'
+    | 'onPostDeactivate'
+    | 'checkCanReturnFocus'
+    | 'delayReturnFocus'
   > {
     returnFocus?: boolean;
   }

@@ -612,6 +612,40 @@ describe('lifecycle timing', () => {
     expect(events).toEqual(['onDeactivate', 'onPostDeactivate']);
   });
 
+  it.each([
+    { created: true, deactivated: false, isDelayed: false },
+    { created: false, deactivated: true, isDelayed: true },
+    { created: false, deactivated: undefined, isDelayed: false },
+  ])(
+    'should use delayReturnFocus=$deactivated given to deactivate() over $created given on creation',
+    ({ created, deactivated, isDelayed }) => {
+      jest.useFakeTimers();
+      try {
+        const { triggerEl, trapEl } = renderTrap('deactivate-delay-override');
+        const onPostDeactivate = jest.fn();
+        const trap = createFocusTrap(trapEl, {
+          ...baseTrapOptions,
+          delayReturnFocus: created,
+          onPostDeactivate,
+        });
+
+        triggerEl.focus();
+        trap.activate();
+        trap.deactivate({ delayReturnFocus: deactivated });
+
+        expect(onPostDeactivate).toHaveBeenCalledTimes(isDelayed ? 0 : 1);
+        expect(document.activeElement === triggerEl).toBe(!isDelayed);
+
+        jest.runOnlyPendingTimers();
+
+        expect(onPostDeactivate).toHaveBeenCalledTimes(1);
+        expect(triggerEl).toHaveFocus();
+      } finally {
+        jest.useRealTimers();
+      }
+    }
+  );
+
   it('should keep focus set by onPostDeactivate after an outside click when returnFocus is false', async () => {
     const { triggerEl, trapEl } = renderTrap('outside-click');
     const textEl = document.createElement('p');
