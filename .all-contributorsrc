@@ -451,6 +451,16 @@
         "code",
         "bug"
       ]
+    },
+    {
+      "login": "TaduJR",
+      "name": "TaduJR",
+      "avatar_url": "https://avatars.githubusercontent.com/u/90861780?v=4",
+      "profile": "https://github.com/TaduJR",
+      "contributions": [
+        "bug",
+        "code"
+      ]
     }
   ],
   "contributorsPerLine": 7,
