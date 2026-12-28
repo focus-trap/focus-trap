@@ -1,4 +1,5 @@
 import { waitFor } from '@testing-library/dom';
+import userEvent from '@testing-library/user-event';
 
 import { createFocusTrap } from '../../index';
 
@@ -569,7 +570,7 @@ describe('lifecycle timing', () => {
     }
   });
 
-  it('should call onPostDeactivate synchronously when returnFocus is false with default delayReturnFocus', () => {
+  it('should delay onPostDeactivate by one frame when returnFocus is false with default delayReturnFocus', () => {
     jest.useFakeTimers();
     try {
       const events = [];
@@ -584,7 +585,7 @@ describe('lifecycle timing', () => {
       trap.activate();
       trap.deactivate({ returnFocus: false });
 
-      expect(events).toEqual(['onDeactivate', 'onPostDeactivate']);
+      expect(events).toEqual(['onDeactivate']);
 
       jest.runOnlyPendingTimers();
 
@@ -592,6 +593,45 @@ describe('lifecycle timing', () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it('should call onPostDeactivate synchronously when returnFocus and delayReturnFocus are false', () => {
+    const events = [];
+    const { triggerEl, trapEl } = renderTrap('single-no-return-no-delay');
+    const trap = createFocusTrap(trapEl, {
+      ...baseTrapOptions,
+      delayReturnFocus: false,
+      onDeactivate: () => events.push('onDeactivate'),
+      onPostDeactivate: () => events.push('onPostDeactivate'),
+    });
+
+    triggerEl.focus();
+    trap.activate();
+    trap.deactivate({ returnFocus: false });
+
+    expect(events).toEqual(['onDeactivate', 'onPostDeactivate']);
+  });
+
+  it('should keep focus set by onPostDeactivate after an outside click when returnFocus is false', async () => {
+    const { triggerEl, trapEl } = renderTrap('outside-click');
+    const textEl = document.createElement('p');
+    textEl.textContent = 'outside';
+    document.body.appendChild(textEl);
+
+    const onPostDeactivate = jest.fn(() => triggerEl.focus());
+    const trap = createFocusTrap(trapEl, {
+      ...baseTrapOptions,
+      clickOutsideDeactivates: true,
+      returnFocusOnDeactivate: false,
+      onPostDeactivate,
+    });
+
+    triggerEl.focus();
+    trap.activate();
+    await userEvent.click(textEl);
+    await waitFor(() => expect(onPostDeactivate).toHaveBeenCalledTimes(1));
+
+    expect(triggerEl).toHaveFocus();
   });
 
   it('should skip one-frame delay after checkCanReturnFocus settles when delayReturnFocus is false', async () => {

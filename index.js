@@ -1280,7 +1280,7 @@ const createFocusTrap = function (elements, userOptions) {
       };
 
       const finishDeactivation = () => {
-        if (delayReturnFocus && returnFocus) {
+        if (delayReturnFocus) {
           delay(completeDeactivation);
         } else {
           completeDeactivation();
