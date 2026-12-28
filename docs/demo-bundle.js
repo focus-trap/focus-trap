@@ -1752,8 +1752,15 @@ var focusTrapDemoBundle = (function () {
 	        var timer = delay$1(function () {
 	          // Pausing suspends focus, and unpausing schedules its own timer.
 	          // Still resolve so the lifecycle callbacks can finish.
-	          if (!state.paused && state.delayInitialFocusTimer === timer) {
-	            _tryFocus(getInitialFocusNode());
+	          var canFocus = function canFocus() {
+	            return state.active && !state.paused && state.delayInitialFocusTimer === timer;
+	          };
+	          if (canFocus()) {
+	            var node = getInitialFocusNode();
+	            // The initialFocus callback can itself pause or deactivate the trap.
+	            if (canFocus()) {
+	              _tryFocus(node);
+	            }
 	          }
 	          resolve();
 	        });
@@ -1970,7 +1977,8 @@ var focusTrapDemoBundle = (function () {
 	            if (!state.active || state.activation !== activation) {
 	              return;
 	            }
-	            if (!state.paused) {
+	            // A pending unpause restores isolation after its own focus step.
+	            if (!state.paused && !state.unpausing) {
 	              trap._setSubtreeIsolation(true);
 	            }
 	            updateObservedNodes();
