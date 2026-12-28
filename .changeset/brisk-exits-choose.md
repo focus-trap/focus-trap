@@ -1,5 +1,5 @@
 ---
-'focus-trap': minor
+'focus-trap': patch
 ---
 
-Add `delayReturnFocus` to the documented and typed `trap.deactivate()` options to override the trap's `delayReturnFocus` option for a single deactivation.
+Fix `delayReturnFocus` missing from the typings and documentation of the `trap.deactivate()` options, even though it was already supported.
