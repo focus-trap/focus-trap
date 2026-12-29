@@ -547,7 +547,12 @@ If you find yourself in this situation, you should give you container `tabindex=
 
 ## Development
 
-Because of the nature of the functionality, involving keyboard and click and (especially) focus events, JavaScript unit tests don't make sense. After all, JSDom does not fully support focus events. Since the demo was developed to also be the test, we use Cypress to automate running through all demos in the demo page.
+The library is tested at two levels:
+
+- __Unit tests__ (Jest) cover logic that doesn't need a real browser, such as the order of lifecycle callbacks, cancelled activations, and subtree isolation. They run in JSDom, which has no layout and does not fully support focus events.
+- __E2E tests__ (Cypress) cover keyboard, click, and focus behavior in real browsers, mostly by running through the demos in the [demo page](https://focus-trap.github.io/focus-trap/).
+
+See [CONTRIBUTING](CONTRIBUTING.md) for how to run them.
 
 ## Help
 
