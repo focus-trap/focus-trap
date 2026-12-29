@@ -1,0 +1,101 @@
+# AGENTS.md
+
+Guidance for AI coding agents working in this repository. See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow and [README.md](README.md) for the full public API.
+
+## Project overview
+
+focus-trap is a small, framework-agnostic JavaScript library that traps keyboard focus within one or more DOM containers. Its only runtime dependency is [tabbable](https://github.com/focus-trap/tabbable), which decides what is tabbable/focusable and in what order. A bug in that decision usually belongs in tabbable, not here.
+
+| Path | Purpose |
+| --- | --- |
+| `index.js` | The entire library source (ESM) |
+| `index.d.ts` | Hand-written public typings |
+| `test/` | Jest unit tests (`suites/`), DOM fixtures, and setup |
+| `cypress/e2e/` | Cypress E2E specs |
+| `docs/` | Published demo site, also the page E2E specs run against |
+| `docs/js/` | Demo source, one file per demo |
+| `docs/demo-bundle.js`, `.js.map` | Generated from `docs/js/` and `index.js`, but **committed** |
+| `docs/demo-bundle-cypress.*`, `dist/` | Generated and git-ignored |
+
+## Commands
+
+```sh
+npm ci                  # install; also runs a full build via `prepare`
+npm start               # demo site with live reload at http://localhost:9966
+npm run format          # write formatting (does not cover Markdown)
+npm run format:check
+npm run lint
+npm run test:unit       # Jest
+npm run test:types      # tsc on index.d.ts
+npm run test:e2e:chrome # headless Cypress; starts its own demo server
+npm run build           # dist/: ESM, CJS, and UMD, each with a minified variant
+npm run demo-bundle     # regenerate docs/demo-bundle.js and its source map
+npm test                # format:check, lint, unit with coverage, types, E2E in Chrome
+```
+
+Narrower runs:
+
+```sh
+# one Jest file, or tests matching a name
+npm run test:unit -- test/suites/basic.test.js
+npm run test:unit -- -t 'part of the test name'
+
+# E2E in Firefox, then interactively
+CYPRESS_BROWSER=firefox npm run test:e2e
+CYPRESS_BROWSER=chrome npm run test:e2e:dev
+
+# one Cypress spec
+CYPRESS_BROWSER=chrome npx start-server-and-test start:cypress http://localhost:9966 'cypress run --browser chrome --headless --spec cypress/e2e/document.cy.js'
+```
+
+CI runs `format:check`, `lint`, `test:unit`, `test:types`, and `build`, plus the E2E specs in both Chrome and Firefox. Before finishing a source change, run `npm test` and `npm run build`.
+
+## Architecture
+
+`createFocusTrap(containers, options)` returns a trap whose private `state` lives in a closure. These are the parts that are easy to break:
+
+- **Trap stack:** Only the trap at the top of the stack listens for events. Activating a trap auto-pauses the one below it; deactivating it auto-unpauses that one, unless it was paused manually with `pause()`. The default stack is a module-level array shared by all traps; the `trapStack` option replaces it.
+- **Cross-trap methods:** Traps on a stack call each other's non-enumerable `_`-prefixed methods. A shared `trapStack` may hold traps from an older copy of the library, so call any newly added one with optional chaining, as with `_setSubtreeIsolation?.()`.
+- **Activation order:** find tabbable nodes, `onActivate`, wait for `checkCanFocusTrap`, join the stack (pausing the previous trap), set initial focus, isolate subtrees, `onPostActivate`. With `checkCanFocusTrap`, tabbable nodes are found after it settles instead. Isolation must follow initial focus, or browsers complain about hiding the focused element.
+- **Deactivation order:** remove isolation and listeners, leave the stack (unpausing the previous trap), `onDeactivate`, wait for `checkCanReturnFocus`, return focus, `onPostDeactivate`.
+- **Sync versus async:** Delays come only from `delayInitialFocus` and `delayReturnFocus` (both default to `true`) and the `checkCan*` promises, which proceed even if rejected. With none of them in play, every callback must fire synchronously.
+- **Cancellation:** User callbacks, focus handlers, and pending promises or timers can pause, deactivate, or reactivate a trap midway. After any of them, recheck ownership using the existing tokens (`state.activation`, `state.unpausing`, `state.delayInitialFocusTimer`, `documentInteractions`, `pendingIsolation`), not just `state.active`.
+- **Tab handling:** The browser moves focus natively within a container. The library steps in only at container edges, for custom `isKeyForward`/`isKeyBackward` keys, or to pull escaped focus back in. Tabbable nodes are recomputed on every navigation key.
+- **Listener phases:** Listeners are on the document in the capture phase, except the Escape `keydown` listener, which uses the bubble phase so that page code can cancel the event first and `escapeDeactivates` can check for that.
+- **Node removal:** A `MutationObserver` on the containers moves focus back to the initial focus node if the focused node is removed.
+- **Shadow DOM and iframes:** Use the configured `doc`, never the global `document`. Resolve event targets with `getActualTarget()` and the focused element with `getActiveElement()`.
+- **Hard limits:** Positive `tabindex` values throw in multi-container traps. A trap with no tabbable node throws unless `fallbackFocus` resolves to one.
+
+## Testing
+
+Use both layers for behavior changes:
+
+- **Jest (`test/suites/`)** runs in jsdom, which has no layout and incomplete focus behavior. Use it for lifecycle ordering, callbacks, cancellation, and subtree isolation. Traps need `tabbableOptions: { displayCheck: 'none' }`, or tabbable treats every node as hidden. Deactivate traps after each test, or give them their own `trapStack`, since the default stack outlives the test.
+- **Cypress (`cypress/e2e/`)** covers real browser focus, clicks, and tabbing. `focus-trap-demo.cy.js` drives the demos. The other specs import `index.js` directly and build their own DOM in the visited page, which suits regressions that don't merit a public demo.
+
+Cypress's `.tab()` command is vendored in `cypress/support/tab-command/` and only simulates the key. It computes the next element from the chained subject, not from what is actually focused.
+
+To add a demo, create `docs/js/<name>.js`, require it in [docs/js/index.js](docs/js/index.js), and add its markup to `docs/index.html`. Demos marked `TEST MANUALLY` in `docs/js/index.js` (mostly Shadow DOM, negative `tabindex`, and `inert`) aren't fully covered by Cypress. If your change affects one and you can't check it in a real browser, say so in the PR.
+
+## Code conventions
+
+- **API changes** must update `index.js`, `index.d.ts`, and the README together. `test:types` only checks that the typings are valid, not that they match the source.
+- **Browser support** is broad (see [Browser Support](README.md#browser-support)). Babel transpiles syntax but adds no polyfills, so new Web APIs need deep support, including in Safari, or a guard.
+- **SSR:** Importing the module must not touch `window` or `document`.
+- Lint rejects comments that start with `DEBUG`, `FIXME`, or `HACK`.
+
+## Changesets and releases
+
+- Add a changeset with `npx changeset` for any change to the published source or typings. Docs, demo, test, and tooling changes don't need one.
+- Changeset text becomes the changelog entry, so write it for library users.
+- Never edit `CHANGELOG.md` or the package version by hand. On `master`, the release workflow opens a version PR from pending changesets, and publishes to npm once that is merged. Don't run `npm run release`.
+- Follow the [PR template](.github/pull_request_template.md) and keep its checklist in the PR.
+
+## Gotchas
+
+- **Commit the demo bundle:** After changing `index.js` or `docs/js/`, run `npm run demo-bundle` and commit both `docs/demo-bundle.js` and `docs/demo-bundle.js.map`. CI doesn't check that they're current.
+- **Don't commit the bundle that `npm start` writes:** It overwrites the same two files with a live-reload build. Run `npm run demo-bundle` afterward, or restore them if you changed neither source.
+- **Set `CYPRESS_BROWSER`** for `start:cypress`, `test:e2e`, and `test:e2e:dev`. Without it, the server rebuilds `docs/demo-bundle.js` instead of the `demo-bundle-cypress.js` that the specs load, so they fail or run against a stale bundle.
+- **Free port 9966** before running E2E tests. If another server is already there, such as `npm start`, the specs may run against it.
+- **tabbable is external in every build**, minified ones included. UMD users must load it before focus-trap.
+- **Safari and Firefox on macOS** skip some controls when tabbing unless keyboard navigation is enabled in the system settings. Safari also needs its own "Press Tab to highlight each item on a webpage" setting.
