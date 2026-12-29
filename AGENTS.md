@@ -40,7 +40,7 @@ Narrower runs:
 npm run test:unit -- test/suites/basic.test.js
 npm run test:unit -- -t 'part of the test name'
 
-# E2E in Firefox, then interactively
+# E2E in another browser, then interactively (you choose the browser)
 CYPRESS_BROWSER=firefox npm run test:e2e
 CYPRESS_BROWSER=chrome npm run test:e2e:dev
 
@@ -93,9 +93,9 @@ To add a demo, create `docs/js/<name>.js`, require it in [docs/js/index.js](docs
 
 ## Gotchas
 
-- **Commit the demo bundle:** After changing `index.js` or `docs/js/`, run `npm run demo-bundle` and commit both `docs/demo-bundle.js` and `docs/demo-bundle.js.map`. CI doesn't check that they're current.
-- **Don't commit the bundle that `npm start` writes:** It overwrites the same two files with a live-reload build. Run `npm run demo-bundle` afterward, or restore them if you changed neither source.
-- **Set `CYPRESS_BROWSER`** for `start:cypress`, `test:e2e`, and `test:e2e:dev`. Without it, the server rebuilds `docs/demo-bundle.js` instead of the `demo-bundle-cypress.js` that the specs load, so they fail or run against a stale bundle.
+- **Commit the demo bundle:** After changing `index.js`, `docs/js/`, or the installed `tabbable` version, run `npm run demo-bundle` and commit both `docs/demo-bundle.js` and `docs/demo-bundle.js.map`. CI doesn't check that they're current.
+- **Don't commit the bundle that `npm start` writes:** It overwrites the same two files with a live-reload build. Run `npm run demo-bundle` afterward, or restore them if nothing in the bundle changed.
+- **Choose the browser on the command line:** `start:cypress`, `test:e2e`, and `test:e2e:dev` expect you to set `CYPRESS_BROWSER`, as in the examples above. The scripts deliberately don't pick one for you. If it's unset, the server rebuilds `docs/demo-bundle.js` instead of the `demo-bundle-cypress.js` that the specs load, so they fail or run against a stale bundle.
 - **Free port 9966** before running E2E tests. If another server is already there, such as `npm start`, the specs may run against it.
 - **tabbable is external in every build**, minified ones included. UMD users must load it before focus-trap.
 - **Safari and Firefox on macOS** skip some controls when tabbing unless keyboard navigation is enabled in the system settings. Safari also needs its own "Press Tab to highlight each item on a webpage" setting.
