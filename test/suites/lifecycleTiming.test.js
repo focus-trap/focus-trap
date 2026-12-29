@@ -39,6 +39,31 @@ describe('lifecycle timing', () => {
     onPostDeactivate: () => events.push(`${prefix}:onPostDeactivate`),
   });
 
+  it.each([false, null])(
+    'treats %s lifecycle overrides as no-ops',
+    (noop) => {
+      const events = [];
+      const { trapEl } = renderTrap('lifecycle-noop');
+      const trap = createFocusTrap(trapEl, {
+        ...baseTrapOptions,
+        ...createLifecycleCallbacks(events, 'trap'),
+      });
+
+      trap.activate({ onActivate: noop, onPostActivate: noop });
+      trap.pause({ onPause: noop, onPostPause: noop });
+      trap.unpause({ onUnpause: noop, onPostUnpause: noop });
+      trap.deactivate({
+        returnFocus: false,
+        delayReturnFocus: false,
+        onDeactivate: noop,
+        onPostDeactivate: noop,
+      });
+
+      expect(events).toEqual([]);
+      expect(trap.active).toBe(false);
+    }
+  );
+
   it.each([
     ['resolve', false],
     ['reject', false],
