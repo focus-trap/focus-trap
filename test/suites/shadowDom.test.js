@@ -217,4 +217,41 @@ describe('escaping from a control with a positive tabindex', () => {
     outside.focus();
     expect(trapElement.contains(document.activeElement)).toBe(true);
   });
+
+  it('should bring focus back when the control was slotted in after activation', async () => {
+    const host = document.createElement('div');
+    host.attachShadow({ mode: 'open' }).innerHTML =
+      '<div><button>First</button><slot></slot></div>';
+    document.body.append(host);
+    const container = host.shadowRoot.querySelector('div');
+    trap = createFocusTrap(container, { tabbableOptions });
+    trap.activate();
+    await waitFor(() =>
+      expect(getInnermostActiveElement(document)).toBe(
+        container.querySelector('button')
+      )
+    );
+
+    const slotted = document.createElement('div');
+    slotted.innerHTML = '<button tabindex="1">Slotted</button>';
+    host.append(slotted);
+    const button = slotted.querySelector('button');
+    button.focus();
+    expect(document.activeElement).toBe(button);
+
+    outside.focus();
+    expect(document.activeElement).not.toBe(outside);
+  });
+
+  it('should bring focus back when the control was removed', async () => {
+    await activate();
+    const button = addShadowButton();
+
+    button.focus();
+    expect(getInnermostActiveElement(document)).toBe(button);
+    button.getRootNode().host.remove();
+
+    outside.focus();
+    expect(trapElement.contains(document.activeElement)).toBe(true);
+  });
 });

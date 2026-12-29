@@ -130,7 +130,7 @@ const getActualTarget = function (event) {
 
 /**
  * Like `container.contains(node)`, but also finds nodes inside (open or closed) shadow
- *  roots in the container.
+ *  roots in the container, and nodes slotted into it (through open shadow roots).
  * @param {HTMLElement} container
  * @param {Node} node
  * @returns {boolean} True if the container contains the node.
@@ -140,7 +140,12 @@ const composedContains = function (container, node) {
     if (container.contains(node)) {
       return true;
     }
-    node = node.getRootNode?.().host;
+    // go up the tree as rendered: into the slot, then the parent, then out of a shadow root
+    //  (`nodeType` 11 is a document fragment; links have an unrelated `host` property)
+    node =
+      node.assignedSlot ||
+      node.parentNode ||
+      (node.nodeType === 11 ? node.host : null);
   }
   return false;
 };
@@ -776,7 +781,9 @@ const createFocusTrap = function (elements, userOptions) {
           //  and the MRU node is focusable but not tabbable (focus-trap requires at least 1 container
           //  with at least one tabbable node in order to function, so this could be the other container
           //  with nothing tabbable in it)
-          const { tabbableNodes } = state.containerGroups[mruContainerIdx];
+          //  The MRU node is also in no container if it has since been removed from the DOM
+          const { tabbableNodes = [] } =
+            state.containerGroups[mruContainerIdx] || {};
           if (tabbableNodes.length > 0) {
             // MRU tab index MAY not be found if the MRU node is focusable but not tabbable
             const mruTabIdx = tabbableNodes.findIndex(
