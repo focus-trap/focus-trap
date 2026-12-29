@@ -8,13 +8,15 @@ on:
 
 jobs:
   test:
-    name: Lint & Test
+    # NOTE: branch protection on `master` requires a check named "Lint & Test (latest)"
+    name: Lint & Test (${{ matrix.node-version == '*' && 'latest' || matrix.node-version }})
     runs-on: ubuntu-latest
     env:
       CI: true
     strategy:
       matrix:
-        node-version: ['latest']
+        # NOTE: '*' is the latest stable version, while 'latest' can be a prerelease
+        node-version: ['*']
     steps:
       - name: Checkout
         uses: actions/checkout@v4
