@@ -41,37 +41,37 @@ declare module 'focus-trap' {
      * A function that will be called **before** sending focus to the
      * target element upon activation.
      */
-    onActivate?: (params: LifecycleParameters) => void;
+    onActivate?: ((params: LifecycleParameters) => void) | false | null;
 
     /**
      * A function that will be called **after** focus has been sent to the
      * target element upon activation.
      */
-    onPostActivate?: (params: LifecycleParameters) => void;
+    onPostActivate?: ((params: LifecycleParameters) => void) | false | null;
 
     /**
      * A function that will be called immediately after the trap's state is updated to be paused.
      */
-    onPause?: (params: LifecycleParameters) => void;
+    onPause?: ((params: LifecycleParameters) => void) | false | null;
 
     /**
      * A function that will be called after the trap has been completely paused and is no longer
      *  managing/trapping focus.
      */
-    onPostPause?: (params: LifecycleParameters) => void;
+    onPostPause?: ((params: LifecycleParameters) => void) | false | null;
 
     /**
      * A function that will be called immediately after the trap's state is updated to be active
      *  again, but prior to updating its knowledge of what nodes are tabbable within its containers,
      *  and prior to actively managing/trapping focus.
      */
-    onUnpause?: (params: LifecycleParameters) => void;
+    onUnpause?: ((params: LifecycleParameters) => void) | false | null;
 
     /**
      * A function that will be called after the trap has been completely unpaused and is once
      *  again managing/trapping focus.
      */
-    onPostUnpause?: (params: LifecycleParameters) => void;
+    onPostUnpause?: ((params: LifecycleParameters) => void) | false | null;
 
     /**
      * A function for determining if it is safe to send focus to the focus trap
@@ -95,7 +95,7 @@ declare module 'focus-trap' {
      * A function that will be called **before** sending focus to the
      * trigger element upon deactivation.
      */
-    onDeactivate?: (params: LifecycleParameters) => void;
+    onDeactivate?: ((params: LifecycleParameters) => void) | false | null;
 
     /**
      * A function that will be called after the trap is deactivated, after `onDeactivate`.
@@ -104,7 +104,7 @@ declare module 'focus-trap' {
      * The return-focus and this callback timing can be delayed by one frame via
      * `delayReturnFocus` (default `true`).
      */
-    onPostDeactivate?: (params: LifecycleParameters) => void;
+    onPostDeactivate?: ((params: LifecycleParameters) => void) | false | null;
     /**
      * A function for determining if it is safe to send focus back to the `trigger` element.
      *
