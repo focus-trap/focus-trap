@@ -15,7 +15,8 @@ jobs:
       CI: true
     strategy:
       matrix:
-        # NOTE: '*' is the latest stable version, while 'latest' can be a prerelease
+        # Latest stable Node: '*' is a semver range, so it matches the newest release but
+        #  skips prereleases, whereas 'latest' can resolve to an alpha. Don't pin a version.
         node-version: ['*']
     steps:
       - name: Checkout
