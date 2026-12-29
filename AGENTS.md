@@ -23,6 +23,8 @@ focus-trap is a small, framework-agnostic JavaScript library that traps keyboard
 2. **While making the change,** work through every checklist item that applies to it.
 3. **Before opening the PR,** confirm that each applicable item is met. If one isn't, say which and why in the PR description. Keep the checklist in the PR.
 
+> 🔺 The source is JavaScript only, and the typings in `index.d.ts` are maintained separately, by hand. ALWAYS update them if your change affects them, and keep the APIs described in the README in sync too. Nothing checks this for you: `test:types` only confirms that the typings are valid, not that they match `index.js`.
+
 ## Commands
 
 ```sh
@@ -101,7 +103,6 @@ Repeating the checks in Safari is worthwhile where it's available, since Cypress
 
 ## Code conventions
 
-- **Typings** are written by hand, and `test:types` only checks that they are valid, not that they match `index.js`.
 - **Browser support** is broad (see [Browser Support](README.md#browser-support)). Babel transpiles syntax but adds no polyfills, so new Web APIs need deep support, including in Safari, or a guard.
 - Lint rejects comments that start with `DEBUG`, `FIXME`, or `HACK`.
 
