@@ -110,7 +110,7 @@ Repeating the checks in Safari is worthwhile where it's available, since Cypress
   set -e
   FOCUS_TRAP=$(pwd)
   WORK=$(mktemp -d "${TMPDIR:-/tmp}/focus-trap-XXXXXX")
-  npm pack --pack-destination "$WORK" # builds dist/ first
+  npm pack --pack-destination "$WORK" # builds dist/ first, via the `prepare` script
   cd "$WORK"
   git clone --depth 1 https://github.com/focus-trap/focus-trap-react.git
   cd focus-trap-react
