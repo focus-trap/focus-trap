@@ -29,6 +29,32 @@ describe('cancelled activation', () => {
     });
   });
 
+  it('keeps focus outside when paused before delayed initial focus', () => {
+    cy.visit('index.html?bundle=cypress');
+    cy.document().then((doc) => {
+      const trigger = doc.createElement('button');
+      const container = doc.createElement('div');
+      container.appendChild(doc.createElement('button'));
+      doc.body.append(trigger, container);
+      trigger.focus();
+
+      return new Cypress.Promise((resolve) => {
+        const trap = createFocusTrap(container, {
+          document: doc,
+          onPostActivate: () => {
+            expect(doc.activeElement).to.equal(trigger);
+            trap.deactivate({ returnFocus: false });
+            trigger.remove();
+            container.remove();
+            resolve();
+          },
+        });
+        trap.activate();
+        trap.pause();
+      });
+    });
+  });
+
   it('does not finish a cancelled asynchronous activation', () => {
     cy.visit('index.html?bundle=cypress');
     cy.document().then((doc) => {

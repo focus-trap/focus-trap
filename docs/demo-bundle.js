@@ -1749,13 +1749,29 @@ var focusTrapDemoBundle = (function () {
 	      // NOTE: Promise constructor callback is called synchronously, which is what we want
 	      //  since we need to capture the timer ID immediately
 	      promise = new Promise(function (resolve) {
-	        state.delayInitialFocusTimer = delay$1(function () {
-	          _tryFocus(getInitialFocusNode());
+	        var timer = delay$1(function () {
+	          // Pausing suspends focus, and unpausing schedules its own timer.
+	          // Still resolve so the lifecycle callbacks can finish.
+	          var canFocus = function canFocus() {
+	            return state.active && !state.paused && state.delayInitialFocusTimer === timer;
+	          };
+	          if (canFocus()) {
+	            var node = getInitialFocusNode();
+	            // The initialFocus callback can itself pause or deactivate the trap.
+	            if (canFocus()) {
+	              _tryFocus(node);
+	            }
+	          }
 	          resolve();
 	        });
+	        state.delayInitialFocusTimer = timer;
 	      });
 	    } else {
-	      _tryFocus(getInitialFocusNode());
+	      var node = getInitialFocusNode();
+	      // The initialFocus callback can itself pause or deactivate the trap.
+	      if (state.active && !state.paused) {
+	        _tryFocus(node);
+	      }
 	      if (!state.active || state.paused) {
 	        return;
 	      }
@@ -1965,7 +1981,8 @@ var focusTrapDemoBundle = (function () {
 	            if (!state.active || state.activation !== activation) {
 	              return;
 	            }
-	            if (!state.paused) {
+	            // A pending unpause restores isolation after its own focus step.
+	            if (!state.paused && !state.unpausing) {
 	              trap._setSubtreeIsolation(true);
 	            }
 	            updateObservedNodes();

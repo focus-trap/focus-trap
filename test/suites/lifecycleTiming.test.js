@@ -362,6 +362,111 @@ describe('lifecycle timing', () => {
     trap.deactivate({ returnFocus: false });
   });
 
+  it('does not move delayed focus into a paused trap until it resumes', async () => {
+    const { trapEl, triggerEl } = renderTrap('delayed-pause');
+    const onPostActivate = jest.fn();
+    const trap = createFocusTrap(trapEl, {
+      ...baseTrapOptions,
+      delayInitialFocus: true,
+      onPostActivate,
+    });
+    triggerEl.focus();
+    trap.activate();
+    trap.pause();
+
+    await waitFor(() => expect(onPostActivate).toHaveBeenCalledTimes(1));
+    expect(triggerEl).toHaveFocus();
+
+    trap.unpause();
+    await waitFor(() => expect(trapEl.firstChild).toHaveFocus());
+    trap.deactivate({ returnFocus: false });
+  });
+
+  it('ignores superseded delayed focus after a quick pause and unpause', async () => {
+    const { triggerEl, trapEl } = renderTrap('delayed-resume');
+    const initialFocus = jest.fn(() => trapEl.firstChild);
+    const isolationAtFocus = jest.fn();
+    trapEl.firstChild.addEventListener('focus', () => {
+      isolationAtFocus(triggerEl.getAttribute('aria-hidden'));
+    });
+    const onPostUnpause = jest.fn();
+    const trap = createFocusTrap(trapEl, {
+      ...baseTrapOptions,
+      delayInitialFocus: true,
+      initialFocus,
+      isolateSubtrees: 'aria-hidden',
+      onPostUnpause,
+    });
+    triggerEl.focus();
+    trap.activate();
+    trap.pause();
+    trap.unpause();
+
+    await waitFor(() => expect(onPostUnpause).toHaveBeenCalledTimes(1));
+    expect(initialFocus).toHaveBeenCalledTimes(1);
+    expect(isolationAtFocus).toHaveBeenCalledWith(null);
+    expect(triggerEl).toHaveAttribute('aria-hidden', 'true');
+    trap.deactivate({ returnFocus: false });
+  });
+
+  it.each([
+    ['pause', true],
+    ['pause', false],
+    ['deactivate', true],
+    ['deactivate', false],
+  ])(
+    'keeps focus outside when initialFocus calls %s with delayInitialFocus=%s',
+    async (action, delayInitialFocus) => {
+      const { triggerEl, trapEl } = renderTrap('interrupted-initial-focus');
+      const onPostActivate = jest.fn();
+      const trap = createFocusTrap(trapEl, {
+        ...baseTrapOptions,
+        delayInitialFocus,
+        returnFocusOnDeactivate: false,
+        initialFocus: () => {
+          trap[action]();
+          return trapEl.firstChild;
+        },
+        onPostActivate,
+      });
+      triggerEl.focus();
+      trap.activate();
+      if (action === 'pause') {
+        await waitFor(() => expect(onPostActivate).toHaveBeenCalledTimes(1));
+        expect(trap.paused).toBe(true);
+      } else {
+        await waitFor(() => expect(trap.active).toBe(false));
+        expect(onPostActivate).not.toHaveBeenCalled();
+      }
+      expect(triggerEl).toHaveFocus();
+      trap.deactivate();
+    }
+  );
+
+  it('never focuses the first trap if a second activates before its timer fires', async () => {
+    const first = renderTrap('first');
+    const second = renderTrap('second');
+    const options = {
+      ...baseTrapOptions,
+      delayInitialFocus: true,
+      trapStack: [],
+    };
+    const firstTrap = createFocusTrap(first.trapEl, options);
+    const secondTrap = createFocusTrap(second.trapEl, options);
+    const onFirstFocus = jest.fn();
+    first.trapEl.firstChild.addEventListener('focus', onFirstFocus);
+
+    first.triggerEl.focus();
+    firstTrap.activate();
+    secondTrap.activate();
+
+    await waitFor(() => expect(second.trapEl.firstChild).toHaveFocus());
+    expect(firstTrap.paused).toBe(true);
+    expect(onFirstFocus).not.toHaveBeenCalled();
+    firstTrap.deactivate({ returnFocus: false });
+    secondTrap.deactivate({ returnFocus: false });
+  });
+
   it('does not complete activation when delayed focus deactivates the trap', async () => {
     const { trapEl } = renderTrap('focus-cancelled');
     const onPostActivate = jest.fn();
