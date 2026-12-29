@@ -81,7 +81,23 @@ Use both layers for behavior changes:
 
 Cypress's `.tab()` command is vendored in `cypress/support/tab-command/` and only simulates the key. It computes the next element from the chained subject, not from what is actually focused.
 
-To add a demo, create `docs/js/<name>.js`, require it in [docs/js/index.js](docs/js/index.js), and add its markup to `docs/index.html`. Demos marked `TEST MANUALLY` in `docs/js/index.js` (mostly Shadow DOM, negative `tabindex`, and `inert`) aren't fully covered by Cypress. If your change affects one and you can't check it in a real browser, say so in the PR.
+To add a demo, create `docs/js/<name>.js`, require it in [docs/js/index.js](docs/js/index.js), and add its markup to `docs/index.html`.
+
+### Manually tested demos
+
+Some demos can't be fully automated, mainly because Cypress lacks proper tabbing support. They're marked `TEST MANUALLY` in [docs/js/index.js](docs/js/index.js), where the comments give each demo's URL and any specific checks.
+
+> 🔺 If you change code, ALWAYS test **all** of these demos in a real browser, even if your change seems unrelated to them.
+
+1. Use whatever browser automation MCP you have, such as one for Chrome. If you have none, ask the user to install one so that the demos can be checked.
+2. Serve the demos with `npm start`, not `start:cypress`, which leaves out the iframe demo.
+3. In each demo, activate the trap, then go all the way around it in both directions, checking which element has focus after each key. Send real Tab and Shift+Tab key presses through the MCP: events dispatched by page script don't move focus. For focus inside an open shadow root, follow `shadowRoot.activeElement`; a closed one only shows its host.
+4. Deactivate the trap and check that focus returns to where the demo says it should, or to the button that activated it.
+5. Stop the server, then rebuild or restore the demo bundle (see [Gotchas](#gotchas)).
+
+If the demos still can't be tested, say so in bold in the PR description: `**🔺 The manually tested demos could not be tested.**` The only exception is if the user tells you that they tested the demos themselves. Never claim that they were tested otherwise.
+
+Repeating the checks in Safari is worthwhile where it's available, since Cypress doesn't cover it, but isn't required.
 
 ## Code conventions
 
