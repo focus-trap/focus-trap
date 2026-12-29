@@ -101,6 +101,44 @@ If the demos still can't be tested, say so in bold in the PR description: `**ðŸ”
 
 Repeating the checks in Safari is worthwhile where it's available, since Cypress doesn't cover it, but isn't required.
 
+### Downstream check: focus-trap-react
+
+[focus-trap-react](https://github.com/focus-trap/focus-trap-react) depends on this library. If you change `index.js` or `index.d.ts`, verify that you don't break it before opening the PR. Run this from the root of this repo:
+
+```sh
+(
+  set -e
+  FOCUS_TRAP=$(pwd)
+  WORK=$(mktemp -d "${TMPDIR:-/tmp}/focus-trap-XXXXXX")
+  npm pack --pack-destination "$WORK" # builds dist/ first
+  cd "$WORK"
+  git clone --depth 1 https://github.com/focus-trap/focus-trap-react.git
+  cd focus-trap-react
+  npm ci
+  npm install --no-save "$WORK"/focus-trap-*.tgz
+
+  # confirm that your build is installed, and is the only copy
+  cmp node_modules/focus-trap/dist/focus-trap.js "$FOCUS_TRAP/dist/focus-trap.js"
+  cmp node_modules/focus-trap/dist/focus-trap.esm.js "$FOCUS_TRAP/dist/focus-trap.esm.js"
+  test "$(find node_modules -type d -path '*node_modules/focus-trap' | wc -l)" -eq 1
+
+  npm run test:types
+  npm run test:unit
+
+  # E2E tests here and there share this port, and would load whatever is on it
+  while curl -s -o /dev/null http://localhost:9966; do
+    echo "Waiting for port 9966 to be free"
+    sleep 5
+  done
+  npm run test:e2e:chrome # rebuilds dist/ and the demo that the specs load
+  echo "Downstream check passed. Delete $WORK when done."
+)
+```
+
+Don't run `npm ci` or `npm install` again in the clone, as that puts the published focus-trap back. If a check fails, run it in a fresh clone without your build to see whether it already fails there.
+
+Give the result in the PR description. If you couldn't run the check, say so and why. If the break is intentional or needs a change in focus-trap-react, raise it with the user before going further.
+
 ## Code conventions
 
 - **Browser support** is broad (see [Browser Support](README.md#browser-support)). Babel transpiles syntax but adds no polyfills, so new Web APIs need deep support, including in Safari, or a guard.
