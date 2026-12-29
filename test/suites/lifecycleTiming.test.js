@@ -348,6 +348,17 @@ describe('lifecycle timing', () => {
     trap.deactivate({ returnFocus: false });
   });
 
+  it('allows empty containers before activation for deferred assignment', () => {
+    const { trapEl } = renderTrap('deferred-containers');
+    const trap = createFocusTrap([], baseTrapOptions);
+    expect(trap.active).toBe(false);
+
+    trap.updateContainerElements(trapEl);
+    trap.activate();
+    expect(trap.active).toBe(true);
+    trap.deactivate({ returnFocus: false });
+  });
+
   it('does not finish activation after its focus permission resolves following deactivation', async () => {
     const { triggerEl, trapEl } = renderTrap('cancelled');
     let resolvePermission;

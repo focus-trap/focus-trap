@@ -1364,7 +1364,10 @@ const createFocusTrap = function (elements, userOptions) {
         return node;
       });
 
-      if (containers.length === 0) {
+      // An inactive trap may have no containers yet (deferred assignment
+      // for refs that aren't initialized); an active one must keep at
+      // least one, so reject emptying it.
+      if (containers.length === 0 && state.active) {
         throw new Error(
           '`containerElements` must resolve to at least one element'
         );
