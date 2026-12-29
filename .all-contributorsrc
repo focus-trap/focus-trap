@@ -461,6 +461,16 @@
         "bug",
         "code"
       ]
+    },
+    {
+      "login": "santi-salazarf",
+      "name": "santi-salazarf",
+      "avatar_url": "https://avatars.githubusercontent.com/u/209938198?v=4",
+      "profile": "https://github.com/santi-salazarf",
+      "contributions": [
+        "bug",
+        "code"
+      ]
     }
   ],
   "contributorsPerLine": 7,
