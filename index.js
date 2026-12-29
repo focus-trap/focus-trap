@@ -938,7 +938,11 @@ const createFocusTrap = function (elements, userOptions) {
         state.delayInitialFocusTimer = timer;
       });
     } else {
-      tryFocus(getInitialFocusNode());
+      const node = getInitialFocusNode();
+      // The initialFocus callback can itself pause or deactivate the trap.
+      if (state.active && !state.paused) {
+        tryFocus(node);
+      }
       if (!state.active || state.paused) {
         return;
       }

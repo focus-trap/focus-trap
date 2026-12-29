@@ -1767,7 +1767,11 @@ var focusTrapDemoBundle = (function () {
 	        state.delayInitialFocusTimer = timer;
 	      });
 	    } else {
-	      _tryFocus(getInitialFocusNode());
+	      var node = getInitialFocusNode();
+	      // The initialFocus callback can itself pause or deactivate the trap.
+	      if (state.active && !state.paused) {
+	        _tryFocus(node);
+	      }
 	      if (!state.active || state.paused) {
 	        return;
 	      }

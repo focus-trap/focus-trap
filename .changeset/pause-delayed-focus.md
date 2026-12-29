@@ -2,4 +2,4 @@
 'focus-trap': patch
 ---
 
-Prevent a paused trap from moving focus when its delayed initial focus is still pending.
+Prevent a trap from getting focus when its delayed initial focus is still pending while it gets paused.
