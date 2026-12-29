@@ -94,7 +94,7 @@ Some demos can't be fully automated, mainly because Cypress lacks proper tabbing
 1. Use whatever browser automation MCP you have, such as one for Chrome. If you have none, ask the user to install one so that the demos can be checked.
 2. Serve the demos with `npm start`, not `start:cypress`, which leaves out the iframe demo.
 3. In each demo, activate the trap, then go all the way around it in both directions, checking which element has focus after each key. Send real Tab and Shift+Tab key presses through the MCP: events dispatched by page script don't move focus. For focus inside an open shadow root, follow `shadowRoot.activeElement`; a closed one only shows its host.
-4. Deactivate the trap and check that focus returns to where the demo says it should, or to the button that activated it.
+4. Deactivate the trap and check that focus returns to where the demo says it should, or to the button that activated it. The iframe demo is an exception: its trap only tracks focus inside the iframe, so focus doesn't return to the button in the parent page.
 5. Stop the server, then rebuild or restore the demo bundle (see [Gotchas](#gotchas)).
 
 If the demos still can't be tested, say so in bold in the PR description: `**🔺 The manually tested demos could not be tested.**` The only exception is if the user tells you that they tested the demos themselves. Never claim that they were tested otherwise.
