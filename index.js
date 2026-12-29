@@ -1348,9 +1348,32 @@ const createFocusTrap = function (elements, userOptions) {
     updateContainerElements(containerElements) {
       const elementsAsArray = [].concat(containerElements).filter(Boolean);
 
-      state.containers = elementsAsArray.map((element) =>
-        typeof element === 'string' ? doc.querySelector(element) : element
-      );
+      // Resolve and validate before mutating any state so a bad selector
+      // doesn't leave an active trap with no (or null) containers.
+      const containers = elementsAsArray.map((element) => {
+        if (typeof element !== 'string') {
+          return element;
+        }
+
+        const node = doc.querySelector(element);
+        if (!node) {
+          throw new Error(
+            `\`containerElements\` selector "${element}" refers to no known node`
+          );
+        }
+        return node;
+      });
+
+      // An inactive trap may have no containers yet (deferred assignment
+      // for refs that aren't initialized); an active one must keep at
+      // least one, so reject emptying it.
+      if (containers.length === 0 && state.active) {
+        throw new Error(
+          '`containerElements` must resolve to at least one element'
+        );
+      }
+
+      state.containers = containers;
 
       if (config.isolateSubtrees) {
         collectAdjacentElements(state.containers);

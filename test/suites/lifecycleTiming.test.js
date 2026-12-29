@@ -323,6 +323,42 @@ describe('lifecycle timing', () => {
     }
   );
 
+  it('keeps existing containers when updateContainerElements gets an unknown selector', () => {
+    const { trapEl } = renderTrap('unknown-selector');
+    const trap = createFocusTrap(trapEl, {
+      ...baseTrapOptions,
+      isolateSubtrees: true,
+    });
+    trap.activate();
+    expect(trap.active).toBe(true);
+
+    expect(() => trap.updateContainerElements('#does-not-exist')).toThrow(
+      '`containerElements` selector "#does-not-exist" refers to no known node'
+    );
+    expect(() => trap.updateContainerElements([])).toThrow(
+      '`containerElements` must resolve to at least one element'
+    );
+
+    // The trap is still usable with its original container.
+    expect(trap.active).toBe(true);
+    trap.deactivate({ returnFocus: false });
+    expect(trap.active).toBe(false);
+    trap.activate();
+    expect(trap.active).toBe(true);
+    trap.deactivate({ returnFocus: false });
+  });
+
+  it('allows empty containers before activation for deferred assignment', () => {
+    const { trapEl } = renderTrap('deferred-containers');
+    const trap = createFocusTrap([], baseTrapOptions);
+    expect(trap.active).toBe(false);
+
+    trap.updateContainerElements(trapEl);
+    trap.activate();
+    expect(trap.active).toBe(true);
+    trap.deactivate({ returnFocus: false });
+  });
+
   it('does not finish activation after its focus permission resolves following deactivation', async () => {
     const { triggerEl, trapEl } = renderTrap('cancelled');
     let resolvePermission;
