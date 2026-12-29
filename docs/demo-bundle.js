@@ -1077,6 +1077,25 @@ var focusTrapDemoBundle = (function () {
 	  return event.target.shadowRoot && typeof event.composedPath === 'function' ? event.composedPath()[0] : event.target;
 	};
 
+	/**
+	 * Like `container.contains(node)`, but also finds nodes inside (open or closed) shadow
+	 *  roots in the container, and nodes slotted into it (through open shadow roots).
+	 * @param {HTMLElement} container
+	 * @param {Node} node
+	 * @returns {boolean} True if the container contains the node.
+	 */
+	var composedContains = function composedContains(container, node) {
+	  while (node) {
+	    if (container.contains(node)) {
+	      return true;
+	    }
+	    // go up the tree as rendered: into the slot, then the parent, then out of a shadow root
+	    //  (`nodeType` 11 is a document fragment; links have an unrelated `host` property)
+	    node = node.assignedSlot || node.parentNode || (node.nodeType === 11 ? node.host : null);
+	  }
+	  return false;
+	};
+
 	// NOTE: this must be _outside_ `createFocusTrap()` to make sure all traps in this
 	//  current instance use the same stack if `userOptions.trapStack` isn't specified
 	var internalTrapStack = [];
@@ -1178,10 +1197,9 @@ var focusTrapDemoBundle = (function () {
 	    return state.containerGroups.findIndex(function (_ref) {
 	      var container = _ref.container,
 	        tabbableNodes = _ref.tabbableNodes;
-	      return container.contains(element) || (// fall back to explicit tabbable search which will take into consideration any
+	      return composedContains(container, element) || (// fall back to explicit tabbable search which will take into consideration any
 	      //  web components if the `tabbableOptions.getShadowRoot` option was used for
-	      //  the trap, enabling shadow DOM support in tabbable (`Node.contains()` doesn't
-	      //  look inside web components even if open)
+	      //  the trap, enabling shadow DOM support in tabbable
 	      composedPath === null || composedPath === void 0 ? void 0 : composedPath.includes(container)) || tabbableNodes.find(function (node) {
 	        return node === element;
 	      });
@@ -1599,7 +1617,10 @@ var focusTrapDemoBundle = (function () {
 	          //  and the MRU node is focusable but not tabbable (focus-trap requires at least 1 container
 	          //  with at least one tabbable node in order to function, so this could be the other container
 	          //  with nothing tabbable in it)
-	          var tabbableNodes = state.containerGroups[mruContainerIdx].tabbableNodes;
+	          //  The MRU node is also in no container if it has since been removed from the DOM
+	          var _ref6 = state.containerGroups[mruContainerIdx] || {},
+	            _ref6$tabbableNodes = _ref6.tabbableNodes,
+	            tabbableNodes = _ref6$tabbableNodes === void 0 ? [] : _ref6$tabbableNodes;
 	          if (tabbableNodes.length > 0) {
 	            // MRU tab index MAY not be found if the MRU node is focusable but not tabbable
 	            var mruTabIdx = tabbableNodes.findIndex(function (node) {
@@ -2272,12 +2293,12 @@ var focusTrapDemoBundle = (function () {
 	  return trap;
 	};
 
-	var focusTrap = /*#__PURE__*/Object.freeze({
+	var focusTrap_focusTrap = /*#__PURE__*/Object.freeze({
 		__proto__: null,
 		createFocusTrap: createFocusTrap$D
 	});
 
-	var require$$0 = /*@__PURE__*/getAugmentedNamespace(focusTrap);
+	var require$$0 = /*@__PURE__*/getAugmentedNamespace(focusTrap_focusTrap);
 
 	var createFocusTrap$C = require$$0.createFocusTrap;
 	var _default = function _default() {
