@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Guidance for AI coding agents working in this repository. See [CONTRIBUTING.md](CONTRIBUTING.md) for the contribution workflow and [README.md](README.md) for the full public API.
+Guidance for AI coding agents working in this repository. See [README.md](README.md) for the full public API.
 
 ## Project overview
 
@@ -16,6 +16,12 @@ focus-trap is a small, framework-agnostic JavaScript library that traps keyboard
 | `docs/js/` | Demo source, one file per demo |
 | `docs/demo-bundle.js`, `.js.map` | Generated from `docs/js/` and `index.js`, but **committed** |
 | `docs/demo-bundle-cypress.*`, `dist/` | Generated and git-ignored |
+
+## Preparing a change
+
+1. **Before you start,** read [CONTRIBUTING.md](CONTRIBUTING.md) and the checklist in the [PR template](.github/pull_request_template.md). They are the source of truth for what a change must include.
+2. **While making the change,** work through every checklist item that applies to it.
+3. **Before opening the PR,** confirm that each applicable item is met. If one isn't, say which and why in the PR description. Keep the checklist in the PR.
 
 ## Commands
 
@@ -79,17 +85,14 @@ To add a demo, create `docs/js/<name>.js`, require it in [docs/js/index.js](docs
 
 ## Code conventions
 
-- **API changes** must update `index.js`, `index.d.ts`, and the README together. `test:types` only checks that the typings are valid, not that they match the source.
+- **Typings** are written by hand, and `test:types` only checks that they are valid, not that they match `index.js`.
 - **Browser support** is broad (see [Browser Support](README.md#browser-support)). Babel transpiles syntax but adds no polyfills, so new Web APIs need deep support, including in Safari, or a guard.
-- **SSR:** Importing the module must not touch `window` or `document`.
 - Lint rejects comments that start with `DEBUG`, `FIXME`, or `HACK`.
 
 ## Changesets and releases
 
-- Add a changeset with `npx changeset` for any change to the published source or typings. Docs, demo, test, and tooling changes don't need one.
 - Changeset text becomes the changelog entry, so write it for library users.
 - Never edit `CHANGELOG.md` or the package version by hand. On `master`, the release workflow opens a version PR from pending changesets, and publishes to npm once that is merged. Don't run `npm run release`.
-- Follow the [PR template](.github/pull_request_template.md) and keep its checklist in the PR.
 
 ## Gotchas
 
