@@ -128,6 +128,23 @@ const getActualTarget = function (event) {
     : event.target;
 };
 
+/**
+ * Like `container.contains(node)`, but also finds nodes inside (open or closed) shadow
+ *  roots in the container.
+ * @param {HTMLElement} container
+ * @param {Node} node
+ * @returns {boolean} True if the container contains the node.
+ */
+const composedContains = function (container, node) {
+  while (node) {
+    if (container.contains(node)) {
+      return true;
+    }
+    node = node.getRootNode?.().host;
+  }
+  return false;
+};
+
 // NOTE: this must be _outside_ `createFocusTrap()` to make sure all traps in this
 //  current instance use the same stack if `userOptions.trapStack` isn't specified
 const internalTrapStack = [];
@@ -245,11 +262,10 @@ const createFocusTrap = function (elements, userOptions) {
     //  and we still need to find the element in there
     return state.containerGroups.findIndex(
       ({ container, tabbableNodes }) =>
-        container.contains(element) ||
+        composedContains(container, element) ||
         // fall back to explicit tabbable search which will take into consideration any
         //  web components if the `tabbableOptions.getShadowRoot` option was used for
-        //  the trap, enabling shadow DOM support in tabbable (`Node.contains()` doesn't
-        //  look inside web components even if open)
+        //  the trap, enabling shadow DOM support in tabbable
         composedPath?.includes(container) ||
         tabbableNodes.find((node) => node === element)
     );

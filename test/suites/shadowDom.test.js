@@ -157,3 +157,64 @@ describe('shadow DOM', () => {
     });
   });
 });
+
+describe('escaping from a control with a positive tabindex', () => {
+  let outside;
+  let trapElement;
+  let trap;
+
+  beforeEach(async () => {
+    document.body.innerHTML = `
+      <button id="outside">Outside</button>
+      <div id="trap"><button id="inside">Inside</button></div>
+    `;
+    outside = document.getElementById('outside');
+    trapElement = document.getElementById('trap');
+  });
+
+  afterEach(() => {
+    trap.deactivate({ returnFocus: false });
+    document.body.innerHTML = '';
+  });
+
+  const addShadowButton = (hostAttributes = {}) => {
+    const host = document.createElement('div');
+    Object.entries(hostAttributes).forEach(([name, value]) =>
+      host.setAttribute(name, value)
+    );
+    host.attachShadow({ mode: 'open' }).innerHTML =
+      '<button tabindex="1">Shadow</button>';
+    trapElement.append(host);
+    return host.shadowRoot.querySelector('button');
+  };
+
+  const activate = async () => {
+    trap = createFocusTrap(trapElement, { tabbableOptions });
+    trap.activate();
+    await waitFor(() =>
+      expect(trapElement.contains(document.activeElement)).toBe(true)
+    );
+  };
+
+  it('should bring focus back when the control is in a shadow root that is not tabbable', async () => {
+    const button = addShadowButton({ tabindex: '-1' });
+    await activate();
+
+    button.focus();
+    expect(getInnermostActiveElement(document)).toBe(button);
+
+    outside.focus();
+    expect(trapElement.contains(document.activeElement)).toBe(true);
+  });
+
+  it('should bring focus back when the shadow root was added after activation', async () => {
+    await activate();
+    const button = addShadowButton();
+
+    button.focus();
+    expect(getInnermostActiveElement(document)).toBe(button);
+
+    outside.focus();
+    expect(trapElement.contains(document.activeElement)).toBe(true);
+  });
+});

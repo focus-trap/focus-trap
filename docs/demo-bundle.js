@@ -1077,6 +1077,24 @@ var focusTrapDemoBundle = (function () {
 	  return event.target.shadowRoot && typeof event.composedPath === 'function' ? event.composedPath()[0] : event.target;
 	};
 
+	/**
+	 * Like `container.contains(node)`, but also finds nodes inside (open or closed) shadow
+	 *  roots in the container.
+	 * @param {HTMLElement} container
+	 * @param {Node} node
+	 * @returns {boolean} True if the container contains the node.
+	 */
+	var composedContains = function composedContains(container, node) {
+	  while (node) {
+	    var _node$getRootNode, _node;
+	    if (container.contains(node)) {
+	      return true;
+	    }
+	    node = (_node$getRootNode = (_node = node).getRootNode) === null || _node$getRootNode === void 0 ? void 0 : _node$getRootNode.call(_node).host;
+	  }
+	  return false;
+	};
+
 	// NOTE: this must be _outside_ `createFocusTrap()` to make sure all traps in this
 	//  current instance use the same stack if `userOptions.trapStack` isn't specified
 	var internalTrapStack = [];
@@ -1178,10 +1196,9 @@ var focusTrapDemoBundle = (function () {
 	    return state.containerGroups.findIndex(function (_ref) {
 	      var container = _ref.container,
 	        tabbableNodes = _ref.tabbableNodes;
-	      return container.contains(element) || (// fall back to explicit tabbable search which will take into consideration any
+	      return composedContains(container, element) || (// fall back to explicit tabbable search which will take into consideration any
 	      //  web components if the `tabbableOptions.getShadowRoot` option was used for
-	      //  the trap, enabling shadow DOM support in tabbable (`Node.contains()` doesn't
-	      //  look inside web components even if open)
+	      //  the trap, enabling shadow DOM support in tabbable
 	      composedPath === null || composedPath === void 0 ? void 0 : composedPath.includes(container)) || tabbableNodes.find(function (node) {
 	        return node === element;
 	      });
