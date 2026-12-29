@@ -1,1 +1,2 @@
-.eslintignore
+**/*-bundle.js
+dist/
