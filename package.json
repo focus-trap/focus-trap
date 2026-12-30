@@ -95,7 +95,7 @@
     "eslint": "^10.15.0",
     "eslint-config-prettier": "^10.2.0",
     "eslint-import-resolver-node": "^0.4.0",
-    "eslint-import-resolver-typescript": "^4.4.5",
+    "eslint-import-resolver-typescript": "^4.4.6",
     "eslint-plugin-cypress": "^7.3.0",
     "eslint-plugin-import-x": "^4.19.0",
     "eslint-plugin-jest": "^29.18.3",
