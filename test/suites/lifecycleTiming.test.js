@@ -39,6 +39,73 @@ describe('lifecycle timing', () => {
     onPostDeactivate: () => events.push(`${prefix}:onPostDeactivate`),
   });
 
+  describe.each([
+    ['activate', 'onActivate', 'onPostActivate'],
+    ['deactivate', 'onDeactivate', 'onPostDeactivate'],
+    ['pause', 'onPause', 'onPostPause'],
+    ['unpause', 'onUnpause', 'onPostUnpause'],
+  ])('%s callback overrides', (method, before, after) => {
+    function verifyOverride(overridden, paired, override) {
+      const events = [];
+      const { triggerEl, trapEl } = renderTrap('overrides');
+      const trap = createFocusTrap(trapEl, {
+        ...baseTrapOptions,
+        trapStack: [],
+        delayReturnFocus: false,
+        ...createLifecycleCallbacks(events, 'configured'),
+      });
+      triggerEl.focus();
+      try {
+        if (method !== 'activate') {
+          trap.activate();
+        }
+        if (method === 'unpause') {
+          trap.pause();
+        }
+        events.length = 0;
+        const replacement =
+          override === 'callback'
+            ? jest.fn(() => events.push('replacement'))
+            : override;
+        expect(trap[method]({ [overridden]: replacement })).toBe(trap);
+        const expected = [`configured:${paired}`];
+        if (override === 'callback' || override === undefined) {
+          const event =
+            override === 'callback'
+              ? 'replacement'
+              : `configured:${overridden}`;
+          if (overridden === before) {
+            expected.unshift(event);
+          } else {
+            expected.push(event);
+          }
+        }
+        expect(events).toEqual(expected);
+        if (override === 'callback') {
+          expect(replacement).toHaveBeenCalledTimes(1);
+          expect(replacement).toHaveBeenCalledWith({ trap });
+        }
+        expect(trap.active).toBe(method !== 'deactivate');
+        expect(trap.paused).toBe(method === 'pause');
+        if (method === 'deactivate') {
+          expect(triggerEl).toHaveFocus();
+        }
+      } finally {
+        trap.deactivate({ returnFocus: false });
+      }
+    }
+
+    it.each([false, null, undefined, 'callback'])(
+      'handles a %s override of the first callback',
+      (override) => verifyOverride(before, after, override)
+    );
+
+    it.each([false, null, undefined, 'callback'])(
+      'handles a %s override of the second callback',
+      (override) => verifyOverride(after, before, override)
+    );
+  });
+
   it.each([
     ['resolve', false],
     ['reject', false],

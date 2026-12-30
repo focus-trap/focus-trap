@@ -259,20 +259,18 @@ declare module 'focus-trap' {
     isKeyBackward?: KeyboardEventToBoolean;
   }
 
-  type ActivateOptions = Pick<
-    Options,
-    'onActivate' | 'onPostActivate' | 'checkCanFocusTrap'
-  >;
-  type PauseOptions = Pick<Options, 'onPause' | 'onPostPause'>;
-  type UnpauseOptions = Pick<Options, 'onUnpause' | 'onPostUnpause'>;
+  type LifecycleOverrides<K extends keyof Options> = {
+    [P in K]?: Options[P] | false | null;
+  };
+  type ActivateOptions = LifecycleOverrides<'onActivate' | 'onPostActivate'> &
+    Pick<Options, 'checkCanFocusTrap'>;
+  type PauseOptions = LifecycleOverrides<'onPause' | 'onPostPause'>;
+  type UnpauseOptions = LifecycleOverrides<'onUnpause' | 'onPostUnpause'>;
 
-  interface DeactivateOptions extends Pick<
-    Options,
-    | 'onDeactivate'
-    | 'onPostDeactivate'
-    | 'checkCanReturnFocus'
-    | 'delayReturnFocus'
-  > {
+  interface DeactivateOptions
+    extends
+      LifecycleOverrides<'onDeactivate' | 'onPostDeactivate'>,
+      Pick<Options, 'checkCanReturnFocus' | 'delayReturnFocus'> {
     returnFocus?: boolean;
   }
 

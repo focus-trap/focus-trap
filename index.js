@@ -1153,7 +1153,7 @@ const createFocusTrap = function (elements, userOptions) {
         state.paused = false;
         state.nodeFocusedBeforeActivation = getActiveElement(doc);
 
-        onActivate?.({ trap });
+        onActivate && onActivate({ trap });
 
         const finishActivation = () => {
           if (!state.active || state.activation !== activation) {
@@ -1172,7 +1172,7 @@ const createFocusTrap = function (elements, userOptions) {
               trap._setSubtreeIsolation(true);
             }
             updateObservedNodes();
-            onPostActivate?.({ trap });
+            onPostActivate && onPostActivate({ trap });
           };
 
           // NOTE: wait for initial focus node to get focused (whether activation is fully,
@@ -1275,7 +1275,7 @@ const createFocusTrap = function (elements, userOptions) {
         'returnFocusOnDeactivate'
       );
 
-      onDeactivate?.({ trap });
+      onDeactivate && onDeactivate({ trap });
       const completeDeactivation = () => {
         if (
           returnFocus &&
@@ -1294,7 +1294,7 @@ const createFocusTrap = function (elements, userOptions) {
             tryFocus(returnNode);
           }
         }
-        onPostDeactivate?.({ trap });
+        onPostDeactivate && onPostDeactivate({ trap });
       };
 
       const finishDeactivation = () => {
@@ -1387,14 +1387,14 @@ const createFocusTrap = function (elements, userOptions) {
         if (paused) {
           const onPause = getOption(options, 'onPause');
           const onPostPause = getOption(options, 'onPostPause');
-          onPause?.({ trap });
+          onPause && onPause({ trap });
 
           state.unpausing = undefined; // cancel any unpause still in progress
           removeListeners();
           trap._setSubtreeIsolation(false);
           updateObservedNodes();
 
-          onPostPause?.({ trap });
+          onPostPause && onPostPause({ trap });
         } else {
           const onUnpause = getOption(options, 'onUnpause');
           const onPostUnpause = getOption(options, 'onPostUnpause');
@@ -1404,7 +1404,7 @@ const createFocusTrap = function (elements, userOptions) {
           const unpausing = {};
           state.unpausing = unpausing;
 
-          onUnpause?.({ trap });
+          onUnpause && onUnpause({ trap });
 
           if (state.unpausing !== unpausing) {
             return this; // cancelled by `onUnpause()`
@@ -1431,7 +1431,7 @@ const createFocusTrap = function (elements, userOptions) {
                 trap._setSubtreeIsolation(true);
               }
               updateObservedNodes();
-              onPostUnpause?.({ trap });
+              onPostUnpause && onPostUnpause({ trap });
             };
 
             // NOTE: wait for initial focus node to get focused (whether activation is fully,
