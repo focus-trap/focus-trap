@@ -1967,7 +1967,7 @@ var focusTrapDemoBundle = (function () {
 	        state.active = true;
 	        state.paused = false;
 	        state.nodeFocusedBeforeActivation = _getActiveElement(doc);
-	        onActivate === null || onActivate === void 0 || onActivate({
+	        onActivate && onActivate({
 	          trap: trap
 	        });
 	        var finishActivation = function finishActivation() {
@@ -1986,7 +1986,7 @@ var focusTrapDemoBundle = (function () {
 	              trap._setSubtreeIsolation(true);
 	            }
 	            updateObservedNodes();
-	            onPostActivate === null || onPostActivate === void 0 || onPostActivate({
+	            onPostActivate && onPostActivate({
 	              trap: trap
 	            });
 	          };
@@ -2070,7 +2070,7 @@ var focusTrapDemoBundle = (function () {
 	      var checkCanReturnFocus = getOption(options, 'checkCanReturnFocus');
 	      var delayReturnFocus = getOption(options, 'delayReturnFocus');
 	      var returnFocus = getOption(options, 'returnFocus', 'returnFocusOnDeactivate');
-	      onDeactivate === null || onDeactivate === void 0 || onDeactivate({
+	      onDeactivate && onDeactivate({
 	        trap: trap
 	      });
 	      var completeDeactivation = function completeDeactivation() {
@@ -2082,7 +2082,7 @@ var focusTrapDemoBundle = (function () {
 	            _tryFocus(returnNode);
 	          }
 	        }
-	        onPostDeactivate === null || onPostDeactivate === void 0 || onPostDeactivate({
+	        onPostDeactivate && onPostDeactivate({
 	          trap: trap
 	        });
 	      };
@@ -2155,14 +2155,14 @@ var focusTrapDemoBundle = (function () {
 	        if (paused) {
 	          var onPause = getOption(options, 'onPause');
 	          var onPostPause = getOption(options, 'onPostPause');
-	          onPause === null || onPause === void 0 || onPause({
+	          onPause && onPause({
 	            trap: trap
 	          });
 	          state.unpausing = undefined; // cancel any unpause still in progress
 	          removeListeners();
 	          trap._setSubtreeIsolation(false);
 	          updateObservedNodes();
-	          onPostPause === null || onPostPause === void 0 || onPostPause({
+	          onPostPause && onPostPause({
 	            trap: trap
 	          });
 	        } else {
@@ -2173,7 +2173,7 @@ var focusTrapDemoBundle = (function () {
 	          //  cancelled if the handler deactivates or pauses the trap
 	          var unpausing = {};
 	          state.unpausing = unpausing;
-	          onUnpause === null || onUnpause === void 0 || onUnpause({
+	          onUnpause && onUnpause({
 	            trap: trap
 	          });
 	          if (state.unpausing !== unpausing) {
@@ -2199,7 +2199,7 @@ var focusTrapDemoBundle = (function () {
 	                trap._setSubtreeIsolation(true);
 	              }
 	              updateObservedNodes();
-	              onPostUnpause === null || onPostUnpause === void 0 || onPostUnpause({
+	              onPostUnpause && onPostUnpause({
 	                trap: trap
 	              });
 	            };
