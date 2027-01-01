@@ -471,6 +471,16 @@
         "bug",
         "code"
       ]
+    },
+    {
+      "login": "berktugates",
+      "name": "berktug",
+      "avatar_url": "https://avatars.githubusercontent.com/u/72451462?v=4",
+      "profile": "http://berktugberke.com",
+      "contributions": [
+        "bug",
+        "code"
+      ]
     }
   ],
   "contributorsPerLine": 7,
