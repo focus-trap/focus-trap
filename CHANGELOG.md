@@ -1,5 +1,14 @@
 # Changelog
 
+## 8.2.7
+
+### Patch Changes
+
+- dedcbd4: Fix `delayReturnFocus` missing from the typings and documentation of the `trap.deactivate()` options (it's been supported for a long time, just undocumented so far).
+- 751b9a7: Fix `onPostDeactivate` being called synchronously, instead of one frame later, when `returnFocus` is `false` and `delayReturnFocus` is `true` (default). Since v8.2.0, focus set by `onPostDeactivate` was lost when the trap was deactivated by an outside click.
+- 5e51771: Prevent a trap from getting focus when its delayed initial focus is still pending while it gets paused.
+- 13ecf0a: Restore support for `false` as a no-op lifecycle callback override and include `false` and `null` in the method option typings.
+
 ## 8.2.6
 
 ### Patch Changes
