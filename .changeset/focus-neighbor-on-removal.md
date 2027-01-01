@@ -2,4 +2,4 @@
 'focus-trap': patch
 ---
 
-Move focus to the tab-order neighbor (instead of the first tabbable node) when the focused node is removed from the DOM, and skip nodes that are no longer connected or became disabled.
+When the focused node is removed from the DOM, move focus to the previous tabbable node (instead of the first one) so that the next Tab goes to the node that followed the removed one.

@@ -237,6 +237,72 @@ describe('removal of the focused node', () => {
     await waitFor(() => expect(first).toHaveFocus());
   });
 
+  describe('buttons added while the trap is active', () => {
+    let second;
+    let third;
+    let added;
+
+    beforeEach(() => {
+      const container = document.createElement('div');
+      const first = document.createElement('button');
+      second = document.createElement('button');
+      third = document.createElement('button');
+      added = document.createElement('button');
+      container.append(first, second, third);
+      document.body.appendChild(container);
+      trap = activateTrap(container);
+    });
+
+    it('returns to the preceding button when the added button is removed', async () => {
+      second.after(added);
+      await Promise.resolve();
+      added.focus();
+      expect(added).toHaveFocus();
+      added.remove();
+      await Promise.resolve();
+      expect(second).toHaveFocus();
+    });
+
+    it('focuses the added button when the following button is removed', async () => {
+      second.after(added);
+      await Promise.resolve();
+      third.focus();
+      expect(third).toHaveFocus();
+      third.remove();
+      await Promise.resolve();
+      expect(added).toHaveFocus();
+    });
+
+    it('includes a button inserted immediately before the focused button', async () => {
+      third.focus();
+      third.before(added);
+      await Promise.resolve();
+      expect(third).toHaveFocus();
+      third.remove();
+      await Promise.resolve();
+      expect(added).toHaveFocus();
+    });
+  });
+
+  it('allows a temporary gap in tabbable nodes while focus stays in the trap', async () => {
+    const container = document.createElement('div');
+    container.tabIndex = -1;
+    const only = document.createElement('button');
+    container.appendChild(only);
+    document.body.appendChild(container);
+    trap = activateTrap(container);
+    container.focus();
+    expect(container).toHaveFocus();
+
+    // No fallbackFocus: scanning during the swap must not validate the trap.
+    only.remove();
+    await Promise.resolve();
+    expect(container).toHaveFocus();
+    container.appendChild(document.createElement('button'));
+    await Promise.resolve();
+    expect(container).toHaveFocus();
+  });
+
   it('falls back to the fallback focus node when the only tabbable node is removed', async () => {
     const container = document.createElement('div');
     const only = document.createElement('button');

@@ -1840,15 +1840,21 @@ describe('focus-trap', () => {
       cy.get('#arrow-keys-heading').click();
       cy.get('@firstElementInTrap').should('be.focused');
 
-      // when the focused element is removed, focus moves to the previous
-      // tabbable element in tab order (the next Tab reaches the node that
-      // followed the removed one)
+      // Recover to the previous link so Tab reaches the button that followed.
       cy.get('@testRoot').findByRole('button', { name: 'remove' }).click();
-      cy.focused().should('have.text', 'focusable');
-      // when the focused element's ancestor is removed, focus also moves to the
-      // previous tabbable element in tab order
+      cy.focused()
+        .should('have.text', 'focusable')
+        .tab()
+        .should('have.attr', 'id', 'dom-remove-parent-button')
+        .should('be.focused');
+
+      // The same applies when the focused button's parent is removed.
       cy.get('@testRoot').find('#dom-remove-parent-button').click();
-      cy.focused().should('have.text', 'focusable');
+      cy.focused()
+        .should('have.text', 'focusable')
+        .tab()
+        .should('have.attr', 'id', 'deactivate-dom-remove')
+        .should('be.focused');
 
       // focus can be transitioned freely when trap is deactivated
       cy.get('@testRoot')
@@ -1893,13 +1899,26 @@ describe('focus-trap', () => {
   //    shadow host).
   // });
 
-  // describe('demo: negative-tabindex', () => {
-  //   NOTE: Unfortunately, the https://github.com/Bkucera/cypress-plugin-tab plugin doesn't
-  //    understand that a non-tabbable node can still be focusable and that it's possible
-  //    to tab away from it. As such, we can't test this demo because it requires setting
-  //    focus to an element with negative tabindex and tabbing away from it in one direction
-  //    or another.
-  // });
+  describe('demo: negative-tabindex', () => {
+    it('preserves the next Tab stop when a focused tabindex="-1" button is removed', () => {
+      cy.get('#activate-negative-tabindex').click();
+      cy.get('#deactivate-negative-tabindex').should('be.focused');
+      cy.get('#negative-tabindex')
+        .findAllByRole('button', { name: 'tabindex unset' })
+        .should('have.length', 2)
+        .as('neighbors');
+
+      cy.get('#negative-tabindex button[tabindex="-1"]').as('removed').focus();
+      cy.get('@removed')
+        .should('be.focused')
+        .then(([button]) => button.remove());
+
+      // Tab from the recovered focus, not from the non-tabbable button.
+      cy.get('@neighbors').first().should('be.focused').tab();
+      cy.get('@neighbors').last().should('be.focused');
+      cy.get('#deactivate-negative-tabindex').click();
+    });
+  });
 
   describe('demo: positive-tabindex', () => {
     it('supports nodes with positive tabindexes', () => {

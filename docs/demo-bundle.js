@@ -1099,10 +1099,8 @@ var focusTrapDemoBundle = (function () {
 	    /** @type {Array<HTMLElement>} */
 	    containers: [],
 	    // list of objects identifying tabbable nodes in `containers` in the trap
-	    // NOTE: it's possible that a group has no tabbable nodes if nodes get removed while the trap
-	    //  is active, but the trap should never get to a state where there isn't at least one group
-	    //  with at least one tabbable node in it (that would lead to an error condition that would
-	    //  result in an error being thrown)
+	    // Groups can be temporarily empty during a DOM update. Validate them when
+	    // activating the trap, navigating or recovering focus, not on every scan.
 	    /** @type {Array<{
 	     *    container: HTMLElement,
 	     *    tabbableNodes: Array<HTMLElement>, // empty if none
@@ -1298,7 +1296,7 @@ var focusTrapDemoBundle = (function () {
 	    }
 	    return node;
 	  };
-	  var updateTabbableNodes = function updateTabbableNodes() {
+	  var scanTabbableNodes = function scanTabbableNodes() {
 	    state.containerGroups = state.containers.map(function (container) {
 	      var tabbableNodes = tabbable(container, config.tabbableOptions);
 
@@ -1372,6 +1370,9 @@ var focusTrapDemoBundle = (function () {
 	    state.tabbableGroups = state.containerGroups.filter(function (group) {
 	      return group.tabbableNodes.length > 0;
 	    });
+	  };
+	  var updateTabbableNodes = function updateTabbableNodes() {
+	    scanTabbableNodes();
 
 	    // throw if no groups have tabbable nodes and we don't have a fallback focus node either
 	    if (state.tabbableGroups.length <= 0 && !getNodeForOption('fallbackFocus') // returning false not supported for this option
@@ -1931,21 +1932,36 @@ var focusTrapDemoBundle = (function () {
 	    }
 	    return candidates;
 	  };
-	  var checkDomRemoval = function checkDomRemoval(mutations) {
+	  var hasElement = function hasElement(nodes) {
+	    return Array.prototype.some.call(nodes, function (node) {
+	      return node.nodeType === Node.ELEMENT_NODE;
+	    });
+	  };
+	  var handleDomMutations = function handleDomMutations(mutations) {
 	    var focusedNode = state.mostRecentlyFocusedNode;
-	    if (!focusedNode) {
+	    var includesFocusedNode = function includesFocusedNode(node) {
+	      return node === focusedNode || typeof node.contains === 'function' && node.contains(focusedNode);
+	    };
+	    var isFocusedNodeRemoved = focusedNode && mutations.some(function (_ref6) {
+	      var removedNodes = _ref6.removedNodes;
+	      return Array.prototype.some.call(removedNodes, includesFocusedNode);
+	    });
+	    if (!isFocusedNodeRemoved) {
+	      // Keep the order current even when focus changes without a Tab press.
+	      // A content swap can briefly leave the trap without any tabbable nodes.
+	      if (mutations.some(function (_ref7) {
+	        var addedNodes = _ref7.addedNodes,
+	          removedNodes = _ref7.removedNodes;
+	        return hasElement(addedNodes) || hasElement(removedNodes);
+	      })) {
+	        scanTabbableNodes();
+	      }
 	      return;
 	    }
-	    var isFocusedNodeRemoved = mutations.some(function (mutation) {
-	      var removedNodes = Array.from(mutation.removedNodes);
-	      return removedNodes.some(function (node) {
-	        return node === focusedNode || typeof node.contains === 'function' && node.contains(focusedNode);
-	      });
-	    });
 
 	    // If the currently focused node is removed then browsers will move focus to the
 	    // <body> element. If this happens, try to move focus back into the trap.
-	    if (isFocusedNodeRemoved && state.containers.some(function (container) {
+	    if (state.containers.some(function (container) {
 	      return container === null || container === void 0 ? void 0 : container.isConnected;
 	    })) {
 	      // If the application already restored focus inside the trap (e.g. by
@@ -1960,7 +1976,7 @@ var focusTrapDemoBundle = (function () {
 	      if (activeElement !== doc.body && activeElement !== doc.documentElement && findContainerIndex(activeElement) >= 0) {
 	        // Refresh the tabbable cache so a later removal reads the current DOM
 	        // order (the restored node may have moved).
-	        updateTabbableNodes();
+	        scanTabbableNodes();
 	        return;
 	      }
 
@@ -1991,9 +2007,8 @@ var focusTrapDemoBundle = (function () {
 	    }
 	  };
 
-	  // Use MutationObserver - if supported - to detect if focused node is removed
-	  // from the DOM.
-	  var mutationObserver = typeof window !== 'undefined' && 'MutationObserver' in window ? new MutationObserver(checkDomRemoval) : undefined;
+	  // Track changes to the tab order and recover focus after a removal.
+	  var mutationObserver = typeof window !== 'undefined' && 'MutationObserver' in window ? new MutationObserver(handleDomMutations) : undefined;
 	  var updateObservedNodes = function updateObservedNodes() {
 	    if (!mutationObserver) {
 	      return;

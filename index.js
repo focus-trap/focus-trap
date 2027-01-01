@@ -156,10 +156,8 @@ const createFocusTrap = function (elements, userOptions) {
     containers: [],
 
     // list of objects identifying tabbable nodes in `containers` in the trap
-    // NOTE: it's possible that a group has no tabbable nodes if nodes get removed while the trap
-    //  is active, but the trap should never get to a state where there isn't at least one group
-    //  with at least one tabbable node in it (that would lead to an error condition that would
-    //  result in an error being thrown)
+    // Groups can be temporarily empty during a DOM update. Validate them when
+    // activating the trap, navigating or recovering focus, not on every scan.
     /** @type {Array<{
      *    container: HTMLElement,
      *    tabbableNodes: Array<HTMLElement>, // empty if none
@@ -389,7 +387,7 @@ const createFocusTrap = function (elements, userOptions) {
     return node;
   };
 
-  const updateTabbableNodes = function () {
+  const scanTabbableNodes = function () {
     state.containerGroups = state.containers.map((container) => {
       const tabbableNodes = tabbable(container, config.tabbableOptions);
 
@@ -479,6 +477,10 @@ const createFocusTrap = function (elements, userOptions) {
     state.tabbableGroups = state.containerGroups.filter(
       (group) => group.tabbableNodes.length > 0
     );
+  };
+
+  const updateTabbableNodes = function () {
+    scanTabbableNodes();
 
     // throw if no groups have tabbable nodes and we don't have a fallback focus node either
     if (
@@ -1105,25 +1107,40 @@ const createFocusTrap = function (elements, userOptions) {
     return candidates;
   };
 
-  const checkDomRemoval = function (mutations) {
+  const hasElement = (nodes) =>
+    Array.prototype.some.call(
+      nodes,
+      (node) => node.nodeType === Node.ELEMENT_NODE
+    );
+
+  const handleDomMutations = function (mutations) {
     const focusedNode = state.mostRecentlyFocusedNode;
-    if (!focusedNode) {
+    const includesFocusedNode = (node) =>
+      node === focusedNode ||
+      (typeof node.contains === 'function' && node.contains(focusedNode));
+    const isFocusedNodeRemoved =
+      focusedNode &&
+      mutations.some(({ removedNodes }) =>
+        Array.prototype.some.call(removedNodes, includesFocusedNode)
+      );
+
+    if (!isFocusedNodeRemoved) {
+      // Keep the order current even when focus changes without a Tab press.
+      // A content swap can briefly leave the trap without any tabbable nodes.
+      if (
+        mutations.some(
+          ({ addedNodes, removedNodes }) =>
+            hasElement(addedNodes) || hasElement(removedNodes)
+        )
+      ) {
+        scanTabbableNodes();
+      }
       return;
     }
-    const isFocusedNodeRemoved = mutations.some(function (mutation) {
-      const removedNodes = Array.from(mutation.removedNodes);
-      return removedNodes.some(function (node) {
-        return (
-          node === focusedNode ||
-          (typeof node.contains === 'function' && node.contains(focusedNode))
-        );
-      });
-    });
 
     // If the currently focused node is removed then browsers will move focus to the
     // <body> element. If this happens, try to move focus back into the trap.
     if (
-      isFocusedNodeRemoved &&
       state.containers.some(function (container) {
         return container?.isConnected;
       })
@@ -1144,7 +1161,7 @@ const createFocusTrap = function (elements, userOptions) {
       ) {
         // Refresh the tabbable cache so a later removal reads the current DOM
         // order (the restored node may have moved).
-        updateTabbableNodes();
+        scanTabbableNodes();
         return;
       }
 
@@ -1175,11 +1192,10 @@ const createFocusTrap = function (elements, userOptions) {
     }
   };
 
-  // Use MutationObserver - if supported - to detect if focused node is removed
-  // from the DOM.
+  // Track changes to the tab order and recover focus after a removal.
   const mutationObserver =
     typeof window !== 'undefined' && 'MutationObserver' in window
-      ? new MutationObserver(checkDomRemoval)
+      ? new MutationObserver(handleDomMutations)
       : undefined;
 
   const updateObservedNodes = function () {
