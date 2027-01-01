@@ -10,7 +10,7 @@ focus-trap is a small, framework-agnostic JavaScript library that traps keyboard
 | --- | --- |
 | `index.js` | The entire library source (ESM) |
 | `index.d.ts` | Hand-written public typings |
-| `test/` | Jest unit tests (`suites/`), DOM fixtures, and setup |
+| `test/` | Jest unit tests (`suites/`), type tests (`types/`), DOM fixtures, and setup |
 | `cypress/e2e/` | Cypress E2E specs |
 | `docs/` | Published demo site, also the page E2E specs run against |
 | `docs/js/` | Demo source, one file per demo |
@@ -23,7 +23,7 @@ focus-trap is a small, framework-agnostic JavaScript library that traps keyboard
 2. **While making the change,** work through every checklist item that applies to it.
 3. **Before opening the PR,** confirm that each applicable item is met. If one isn't, say which and why in the PR description. Keep the checklist in the PR.
 
-> 🔺 The source is JavaScript only, and the typings in `index.d.ts` are maintained separately, by hand. ALWAYS update them if your change affects them, and keep the APIs described in the README in sync too. Nothing checks this for you: `test:types` only confirms that the typings are valid, not that they match `index.js`.
+> 🔺 The source is JavaScript only, and the typings in `index.d.ts` are maintained separately, by hand. ALWAYS update them if your change affects them, and keep the APIs described in the README in sync too. Nothing checks this for you: `test:types` only confirms that the typings are valid and accept the usage in `test/types/`, not that they match `index.js`. To cover more usage, add to the type tests there, and list any new file in `files` in [tsconfig.json](tsconfig.json), or it won't be checked.
 
 ## Commands
 
@@ -34,7 +34,7 @@ npm run format          # write formatting (does not cover Markdown)
 npm run format:check
 npm run lint
 npm run test:unit       # Jest
-npm run test:types      # tsc on index.d.ts
+npm run test:types      # tsc on index.d.ts and the type tests in test/types/
 npm run test:e2e:chrome # headless Cypress; starts its own demo server
 npm run build           # dist/: ESM, CJS, and UMD, each with a minified variant
 npm run demo-bundle     # regenerate docs/demo-bundle.js and its source map
